@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#FFD60A">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' wss:; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>THE BATTLE 連線測試</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="test.css">
+<script type="module" src="test.js"></script>
+</head>
+<body>
+<header>
+  <h1><span class="w1">THE BATTLE</span><span class="w2">連線測試</span></h1>
+  <div class="row"><button type="button" class="btn sm" id="mode">夜間模式</button><button type="button" class="btn sm" id="help">說明</button></div>
+</header>
+<main>
+  <p class="err" id="fatal" role="alert" hidden></p>
+
+  <form id="join" class="card" novalidate>
+    <h2>兩支手機用同一個房號</h2>
+    <label class="fld">你的暱稱<input id="nick" maxlength="8" autocomplete="nickname" placeholder="最多 8 個字"></label>
+    <label class="fld">房號<input id="code" class="num" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <fieldset><legend>現在用哪種網路</legend>
+      <div class="pick"><label><input type="radio" name="net" value="行動網路"><span>行動網路</span></label><label><input type="radio" name="net" value="Wi-Fi"><span>Wi-Fi</span></label><label><input type="radio" name="net" value="其他"><span>其他</span></label></div>
+    </fieldset>
+    <p class="err" id="jerr" role="alert" hidden></p>
+    <button class="btn red big" id="go">開始測試</button>
+  </form>
+
+  <section id="run" hidden>
+    <div class="card code">
+      <div><h2>房號</h2><p class="num big" id="rcode"></p></div>
+      <div class="row wrap"><button type="button" class="btn blue" id="link">複製網址</button><button type="button" class="btn" id="leave">離開</button></div>
+      <p class="soft">把網址傳給另一支手機，打開後按「開始測試」。</p>
+    </div>
+
+    <ol class="steps card" aria-live="polite">
+      <li id="s1"><b>公共配對網路</b><span></span></li>
+      <li id="s2"><b>找到對方</b><span></span></li>
+      <li id="s3"><b>互傳資料</b><span></span></li>
+    </ol>
+
+    <div id="peers"></div>
+
+    <div class="card">
+      <h2>測試結果</h2>
+      <pre id="report"></pre>
+      <button type="button" class="btn yellow big" id="copy">複製結果</button>
+    </div>
+  </section>
+</main>
+<footer>© 2026 THE BATTLE 製作團隊　<span class="num" id="ver"></span></footer>
+
+<dialog id="dlg" aria-labelledby="dh">
+  <div class="dhead"><h2 id="dh">說明</h2><button type="button" class="btn sm" id="close">關閉</button></div>
+  <h3>怎麼測</h3>
+  <ol>
+    <li>兩支手機都關掉 Wi-Fi，改用行動網路。</li>
+    <li>輸入同一個房號，按「開始測試」。</li>
+    <li>三個步驟都變綠色後，再等 10&nbsp;秒。</li>
+    <li>其中一支切到別的 App，過 20&nbsp;秒再回來。</li>
+    <li>兩支都按「複製結果」，把內容傳回來。</li>
+  </ol>
+  <h3>哪些人看得到你的 IP 位址</h3>
+  <p>同一個房間的玩家、公共配對網路，以及 Google 和 Cloudflare 的連線偵測服務。測試訊息由玩家直接互傳，不經過這些服務。</p>
+  <p>測試結果不含 IP 位址，也不會自動上傳。</p>
+  <h3>版權與授權</h3>
+  <p>THE BATTLE 連線測試，© 2026 THE BATTLE 製作團隊。僅供測試連線使用。</p>
+  <p>使用的第三方元件均依各自的授權條款使用及標示，點名稱可以看授權全文。</p>
+  <details data-lic="Trystero-MIT.txt"><summary>Trystero 0.27.0（MIT）</summary><p>https://github.com/dmotz/trystero</p><pre></pre></details>
+  <details data-lic="noble-secp256k1-MIT.txt"><summary>noble-secp256k1 3.2.0（MIT）</summary><p>https://github.com/paulmillr/noble-secp256k1</p><pre></pre></details>
+</dialog>
+</body>
+</html>
