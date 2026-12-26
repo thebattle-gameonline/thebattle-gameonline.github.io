@@ -51,6 +51,10 @@ const KIT = {
   fog: { l: 'mid', gap: .3, v: .72, go(k) { // 噴漆罐，從左噴到右
     k.hiss({ d: .35, a: .018, hold: .22, v: .7, type: 'highpass', f: [3600], pan: [-.7, .7], trem: [31, .25] }); k.hiss({ d: .35, a: .018, hold: .2, v: .4, type: 'bandpass', f: [6200, 5000], q: 1.5, pan: [-.7, .7] });
   } },
+  spray: { l: 'big', gap: .6, v: .8, go(k) { // 農藥：兩段長噴霧，再接往下掉的警示音
+    [[0, .3], [.36, .62]].forEach(([t, d]) => { k.hiss({ t, d, a: .02, hold: d * .7, v: .8, type: 'highpass', f: [2600, 3400], pan: [-.5, .5], trem: [27, .3] }); k.hiss({ t, d, a: .02, hold: d * .6, v: .45, type: 'bandpass', f: [5600, 4200], q: 1.2 }); });
+    [622, 466].forEach((f, i) => { k.tone({ w: 'square', t: .4 + i * .24, f: [f, f * .97], d: .2, hold: .13, v: .34, lp: [2400] }); k.tone({ w: 'triangle', t: .4 + i * .24, f: [f / 2], d: .2, hold: .13, v: .5 }); });
+  } },
   rush: { l: 'mid', gap: .3, v: 1, go(k) { // 逼、逼、逼
     [[1396, .085], [1046, .07], [740, .055]].forEach(([f, d], i) => k.tone({ w: 'square', t: i * .1, f: [f, f * .94], d, hold: d * .6, v: .36, lp: [4200] }));
   } },
@@ -94,6 +98,14 @@ const KIT = {
   rapid: { l: 'big', gap: .5, v: .72, go(k, s = 1) { // 最後 3 秒：滴滴滴，一秒比一秒更密、更高
     const n = [10, 8, 5][Math.min(3, Math.max(1, s)) - 1], f = [2489, 2093, 1760][Math.min(3, Math.max(1, s)) - 1];
     for (let i = 0; i < n; i++) { k.tone({ w: 'square', t: i / n, f: [f], d: .05, hold: .028, v: .34, lp: [6000] }); k.tone({ w: 'triangle', t: i / n, f: [f], d: .055, hold: .03, v: .6 }); }
+  } },
+  podium: { l: 'big', gap: 3, v: .85, mono: 1, go(k, n = 3) { // 頒獎：每上台一位敲一聲鼓，接小鼓滾奏，第一名登場時吹號
+    const at = n > 1 ? 1.9 : .7, up = [392, 523.25, 659.26];
+    if (n > 1) [.3, 1.1].forEach((t, i) => { k.tone({ w: 'triangle', t, f: [150, 46], d: .3, v: 1 }); k.bell(up[i], t, .4, .5); k.bell(up[i + 1], t + .1, .4, .45); });
+    for (let t = at - (n > 1 ? .55 : .65), i = 0; t < at - .03; t += .055, i++) k.hiss({ t, d: .05, v: .16 + i * .045, type: 'bandpass', f: [2100], q: .7 });
+    k.tone({ w: 'triangle', t: at, f: [170, 40], d: .45, v: 1.1 }); k.hiss({ t: at, d: 1.1, v: .4, type: 'highpass', f: [5200] });
+    [[523.25, 0, .15], [523.25, .17, .1], [523.25, .28, .1], [783.99, .4, .85]].forEach(([f, t, d]) => { k.brass(f, at + t, d, .6); k.brass(f * .75, at + t, d, .32); });
+    [1046.5, 1318.5, 1568, 2093].forEach((f, i) => k.bell(f, at + .55 + i * .09, .7, .26));
   } },
   win: { l: 'big', gap: 1, v: .75, mono: 1, go(k) { // 大三和弦往上跑，最後一音拉長
     [523.25, 659.26, 783.99, 1046.5].forEach((f, i) => { const d = i === 3 ? 1.1 : .16; k.bell(f, i * .1, d, .7); k.tone({ w: 'square', t: i * .1, f: [f], d: d * .8, hold: i === 3 ? .25 : .06, v: .16, lp: [3800] }); });

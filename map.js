@@ -35,13 +35,23 @@ const fort = (d, me, hp) => '<path d="M50 52V4" stroke="#111" stroke-width="7"/>
   + '<path d="M20 86V44H32V53H43V44H57V53H68V44H80V86Z" fill="#111" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/>'
   + (me ? '<text x="50" y="78" text-anchor="middle" font-size="22" font-weight="900" fill="#FFE100">你</text>' : '<path d="M42 86V73Q42 65 50 65T58 73V86Z" fill="#fff"/>') + pips(hp, 3, 17, 93);
 
+const walks = (c) => c !== undefined && !' ox'.includes(c);
+// 房間裡的地圖預覽。land 和對戰用的地形字串相同，cols 是各座位的顏色。
+export const mini = (land, rad, cols) => {
+  const c = []; let n = 0;
+  for (let r = -rad; r <= rad; r++) for (let q = -rad; q <= rad; q++) if (Math.abs(q + r) <= rad) { const k = land[n++]; if (k !== ' ') c.push([k, 100 * (q + r / 2 + rad), 86.6 * (r + rad)]); }
+  const lo = (i) => Math.min(...c.map((t) => t[i])), hi = (i) => Math.max(...c.map((t) => t[i])), x = lo(1) - 14, y = lo(2) - 14, pts = ([, a, b], dy = 0) => V.map(([m, o]) => (a + m).toFixed(0) + ',' + (b + o + dy).toFixed(0)).join(' ');
+  return `<svg class="mini" viewBox="${x} ${y} ${hi(1) + 114 - x} ${hi(2) + 152 - y}" aria-hidden="true"><g fill="#111" stroke="#111" stroke-width="14" stroke-linejoin="round">${c.map((t) => `<polygon points="${pts(t, 20)}"/><polygon points="${pts(t)}"/>`).join('')}</g>`
+    + c.map((t) => `<polygon points="${pts(t)}" fill="${t[0] === 'o' ? '#2C8FB0' : t[0] === 'x' ? '#6B4B38' : t[0] === '=' ? '#FFB24A' : t[0] === '.' ? '#F4F1E6' : cols[t[0] - 1] || '#B9BEC6'}" stroke="#111" stroke-width="7"/>` + (t[0] === '=' ? `<path d="M${t[1] + 24} ${t[2] + 40}H${t[1] + 76}M${t[1] + 24} ${t[2] + 58}H${t[1] + 76}M${t[1] + 24} ${t[2] + 76}H${t[1] + 76}" stroke="#111" stroke-width="7"/>` : t[0] > '0' && t[0] < '7' ? `<path d="M${t[1] + 28} ${t[2] + 80}V${t[2] + 36}H${t[1] + 40}V${t[2] + 48}H${t[1] + 60}V${t[2] + 36}H${t[1] + 72}V${t[2] + 80}Z" fill="#111"/>` : '')).join('') + '</svg>';
+};
+
 export function createMap(box, g, side, pick) {
   const rad = g.r, at = {}, tiles = [], calm = matchMedia('(prefers-reduced-motion:reduce)');
   for (let r = -rad; r <= rad; r++) for (let q = -rad; q <= rad; q++) if (Math.abs(q + r) <= rad) { at[q + ',' + r] = tiles.length; tiles.push({ q, r, base: -1, land: g.land[tiles.length], x: 100 * (q + r / 2 + rad), y: 86.6 * (r + rad) }); }
   g.players.forEach((p, i) => { tiles[p.base].base = i; });
   const solid = tiles.filter((t) => t.land !== ' '), min = (k) => Math.min(...solid.map((t) => t[k])), max = (k) => Math.max(...solid.map((t) => t[k]));
   const X0 = min('x') - 12, Y0 = min('y') - UP - 10, W = max('x') + 100 + 24 - X0, H = max('y') + 115.47 + DEEP + 16 - Y0, view = [X0, Y0, W, H].map((n) => n.toFixed(1)).join(' ');
-  const go = (i) => tiles[i] && tiles[i].land === '.';
+  const go = (i) => tiles[i] && walks(tiles[i].land);
   tiles.forEach((t, i) => {
     t.ring = RING.map(([a, b]) => { const j = at[(t.q + a) + ',' + (t.r + b)]; return j === undefined ? -1 : j; });
     t.near = go(i) ? t.ring.filter(go) : [];
@@ -57,12 +67,15 @@ export function createMap(box, g, side, pick) {
   const wall = (t, k, up, h) => `M${P(t, k + 1, up)}L${P(t, k + 2, up)}L${P(t, k + 2, up - h)}L${P(t, k + 1, up - h)}Z`;
   const path = (cls, parent = svg) => mk('path', { class: cls }, parent);
 
-  // 不會變的部分：桌面陰影、沙盤側面、湖泊與峽谷
-  path('m-shadow').setAttribute('d', solid.map((t) => hex(t, -DEEP - 9)).join(''));
+  // 不會變的部分：桌面陰影（海島是浪花，空島是懸空的岩石）、沙盤側面、湖泊與峽谷
   const out = (j) => j < 0 || tiles[j].land === ' ';
+  svg.classList.add('k' + g.map);
+  if (g.map === 1) for (const c of ['m-foam1', 'm-foam2']) path(c).setAttribute('d', solid.map((t) => hex(t, -DEEP)).join(''));
+  if (g.map === 2) path('m-rock').setAttribute('d', solid.map((t) => [1, 2].filter((k) => out(t.ring[k])).map((k) => { const [ax, ay] = V[(k + 1) % 6], [bx, by] = V[(k + 2) % 6], p = (f, d) => `${(t.x + ax + (bx - ax) * f).toFixed(1)} ${(t.y + ay + (by - ay) * f + DEEP + d).toFixed(1)}`; return `M${p(0, -4)}L${p(.2, 15)} ${p(.42, 9)} ${p(.62, 25)} ${p(.82, 10)} ${p(1, -4)}Z`; }).join('')).join(''));
+  if (g.map !== 2) path('m-shadow').setAttribute('d', solid.map((t) => hex(t, -DEEP - 9)).join(''));
   for (const k of [1, 2]) path('m-slab' + k).setAttribute('d', solid.filter((t) => out(t.ring[k])).map((t) => wall(t, k, 0, DEEP)).join(''));
   for (const t of solid) {
-    if (t.land === '.') continue;
+    if (walks(t.land)) continue;
     const e = mk('g', { class: t.land === 'o' ? 'm-lake' : 'm-gorge', transform: `translate(${t.x.toFixed(1)} ${t.y.toFixed(1)})` }, svg);
     e.innerHTML = `<polygon points="${inner(1)}"/>` + (t.land === 'o'
       ? '<path d="M18 44Q26 37 34 44T50 44 66 44 82 44M12 64Q20 57 28 64T44 64 60 64 76 64 90 64M26 84Q34 77 42 84T58 84 74 84"/>'
@@ -75,7 +88,7 @@ export function createMap(box, g, side, pick) {
   for (const s of sides) { s.w1 = path('m-wall'); s.w1.style.fill = dark(s.c, .5); s.w2 = path('m-wall'); s.w2.style.fill = dark(s.c, .36); }
   for (const s of sides) { s.top = path('m-top'); s.top.style.fill = s.top.style.stroke = s.c; s.tex = path('m-tex'); s.tex.setAttribute('fill', `url(#tex${s.p.c})`); }
   const shade = path('m-cut'), same = path('m-same'), rim = path('m-rim'), loose = path('m-loose'), front = path('m-front'), spark = path('m-spark'), want1 = path('m-want1'), want2 = path('m-want2');
-  const walls = solid.filter((t) => t.land !== '.').length;
+  const walls = solid.filter((t) => !walks(t.land)).length;
   const deco = mk('g', {}, svg);
   tiles.forEach((t, i) => {
     if (!go(i)) return;
@@ -83,8 +96,9 @@ export function createMap(box, g, side, pick) {
     // 隘口：走得通的鄰格被湖泊、峽谷或邊界隔成兩邊，畫上橋板。
     const open = t.ring.map(go), arcs = [];
     open.forEach((o, k) => { if (o && !open[(k + 5) % 6]) { const a = []; for (let n = k; open[n % 6] && n < k + 6; n++) a.push(n * 60); arcs.push(a.reduce((x, y) => x + y) / a.length); } });
-    t.pass = arcs.length > 1 && t.base < 0 && t.ring.filter((j) => j >= 0 && 'ox'.includes(tiles[j].land)).length === walls;
-    if (t.pass) t.plank = `<g class="plank" transform="rotate(${arcs[0]} 50 57.7)"><path class="bd" d="M18 42H82V74H18Z"/><path d="M8 32 18 42H82L92 32M8 84 18 74H82L92 84" stroke-width="7"/><path d="M26 58H74" stroke-width="4" stroke-dasharray="10 9"/></g>`;
+    t.pass = t.land === '=' || walls > 0 && arcs.length > 1 && t.base < 0 && t.ring.filter((j) => j >= 0 && 'ox'.includes(tiles[j].land)).length === walls;
+    if (t.land === '=') t.plank = `<g class="plank span" transform="rotate(${arcs[0]} 50 57.7)"><path class="bd" d="M4 34H96V82H4Z"/><path d="M4 34H96M4 82H96" stroke-width="7"/><path d="M18 34V82M34 34V82M50 34V82M66 34V82M82 34V82" stroke-width="4"/></g>`;
+    else if (t.pass) t.plank = `<g class="plank" transform="rotate(${arcs[0]} 50 57.7)"><path class="bd" d="M18 42H82V74H18Z"/><path d="M8 32 18 42H82L92 32M8 84 18 74H82L92 84" stroke-width="7"/><path d="M26 58H74" stroke-width="4" stroke-dasharray="10 9"/></g>`;
   });
 
   // 每格一個透明按鈕，負責點選、鍵盤操作與選取框

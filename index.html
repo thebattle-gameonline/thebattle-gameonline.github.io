@@ -62,7 +62,14 @@
       <div class="row wrap"><button type="button" class="btn" id="copy">複製房號</button><button type="button" class="btn" id="copyurl">複製網址</button><button type="button" class="btn modebtn"></button><button type="button" class="btn" data-help="rules">說明</button><button type="button" class="btn tunebtn"></button><button type="button" class="btn mute" aria-label="靜音"></button></div>
     </div>
   </header>
-  <div class="rgrid"></div>
+  <div class="rmid">
+    <ol class="steps" aria-label="開戰步驟"></ol>
+    <section class="rgrid" aria-label="玩家"></section>
+    <section class="setup" aria-label="對戰設定">
+      <div class="tset"><h2>對戰時長</h2><div class="times" role="group" aria-label="選擇對戰時長"></div></div>
+      <div class="mset"><div class="mhd"><h2>對戰地圖</h2><p class="mtip" aria-live="polite"></p><button type="button" id="dice" class="press"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3H21V21H3Z"/><path class="f" d="M6.5 6.5H9.5V9.5H6.5ZM14.5 6.5H17.5V9.5H14.5ZM10.5 10.5H13.5V13.5H10.5ZM6.5 14.5H9.5V17.5H6.5ZM14.5 14.5H17.5V17.5H14.5Z"/></svg>隨機</button></div><div class="maps" role="group" aria-label="選擇地圖"></div></div>
+    </section>
+  </div>
   <footer class="rfoot">
     <p id="rtip"></p>
     <div class="row"><button type="button" class="btn flat" id="leave">離開</button><button type="button" class="btn flat go" id="ready"></button></div>
@@ -89,7 +96,8 @@
     <p class="q" lang="en"></p>
     <div class="opts"></div>
   </section>
-  <section class="items" aria-label="快捷戰術"><div class="coin"><span>金幣</span><span class="num"></span></div><button type="button" id="bguard" class="it press"></button><button type="button" id="bjam" class="it press"></button></section>
+  <section class="items" aria-label="快捷戰術"><div class="coin"><span>金幣</span><span class="num"></span></div><button type="button" id="bguard" class="it press"></button><button type="button" id="bjam" class="it press"></button><button type="button" id="bspray" class="it press" aria-label="使用農藥，讓所有對手先回答一題進階題" hidden></button></section>
+  <div id="gas" role="dialog" aria-modal="true" aria-label="農藥的題目" hidden><div class="gbox" tabindex="-1"><header><b>農藥來襲</b><span class="gby"></span></header><div class="bar gbar"><i></i><span></span></div><p class="gq" lang="en"></p><div class="gopts"></div><p class="gtip">答對得 10&nbsp;金幣，答錯或超時凍結 3&nbsp;秒。</p></div></div>
   <div id="vs" hidden aria-hidden="true"></div>
   <div class="veil" id="veil" role="status" hidden><strong></strong></div>
 </main>
@@ -109,6 +117,8 @@
   </div>
 </main>
 
+<div id="pod" role="dialog" aria-label="頒獎台" tabindex="-1" hidden><h2 class="podh disp"></h2><div class="pods"></div><p class="podt">點一下跳過</p></div>
+
 <div id="asks" role="alert" hidden></div>
 <div id="toast" role="alert" hidden></div>
 <div id="lost" class="veil" role="status" hidden><strong>重新連線中</strong><span>你的領地和分數都還在。</span><button type="button" class="btn">離開房間</button></div>
@@ -121,7 +131,13 @@
     <nav><button type="button" data-tab="rules">遊戲規則</button><button type="button" data-tab="items">道具</button><button type="button" data-tab="net">連線</button><button type="button" data-tab="legal">版權與授權</button></nav>
     <div class="hpane" data-pane="rules">
       <h3>怎麼贏</h3>
-      <p>一局 6&nbsp;分鐘，總分最高的人獲勝。同分時，依序比領地數、總答對率、剩餘金幣。</p>
+      <p>一局 6&nbsp;分鐘或 4&nbsp;分&nbsp;30&nbsp;秒，由房主選擇，總分最高的人獲勝。同分時，依序比領地數、總答對率、剩餘金幣。</p>
+      <h3>開戰前</h3>
+      <p>所有人都準備好後，房主選一張地圖，或按隨機抽一張來鎖定，才能開始對戰。每張地圖能佔領的格數都相同。</p>
+      <table><thead><tr><th>地圖</th><th>特色</th></tr></thead><tbody>
+        <tr><th class="nw">經典競技場</th><td>均衡無死角，適合正面推進。</td></tr>
+        <tr><th class="nw">雙島斷橋</th><td>兩座島只靠 2&nbsp;格橋相連，橋被搶走，補給線就容易斷。</td></tr>
+        <tr><th class="nw">環形空島</th><td>正中央挖空不能走，只能繞圈搶邊境，小心被兩邊包夾。</td></tr></tbody></table>
       <h3>答題</h3>
       <table><thead><tr><th>難度</th><th>限時</th><th>得分</th><th>AP</th><th>金幣</th><th>答錯凍結</th></tr></thead><tbody>
         <tr><th>基礎題</th><td>10&nbsp;秒</td><td>100</td><td>1</td><td>10</td><td>2&nbsp;秒</td></tr>
@@ -149,10 +165,11 @@
       <p>黃黑虛線是和對手交界的前線。有橫條的領地強化過，亮著的格數越多，越難攻下。白色內框代表有護盾。</p>
       <p>有人選了你的領地準備攻擊時，上方的戰況會發出警告。</p>
       <p>計時器旁的喇叭按鈕可以隨時靜音或恢復，下次開啟會記得你的選擇。只想關掉背景音樂時，按選單裡的「背景音樂」。手機聽不到聲音時，請先確認沒有開啟手機的靜音模式。</p>
-      <p>地圖後方的景色會跟著戰局改變：時間從清晨走到深夜，山丘上的旗幟代表各陣營的領地比例，交戰越激烈煙火越多，自己落到最後一名時會下雨。</p>
+      <p>每張地圖的風景都不同，也會跟著戰局改變：時間從清晨走到深夜，旗幟代表各陣營的領地比例，交戰越激烈煙火越多，自己落到最後一名時會下雨。</p>
     </div>
     <div class="hpane" data-pane="items" hidden>
       <p>道具可以用金幣買，也會從魔王題和地圖上的寶箱得到。持有的會先用，不扣金幣。按一下就會使用。</p>
+      <p>對手對你使用道具時，畫面中間會跳出大字提醒。</p>
       <dl id="itemdl"></dl>
       <h3>干擾的效果</h3>
       <dl id="jamdl"></dl>
@@ -176,8 +193,8 @@
     </div>
     <div class="hpane" data-pane="legal" hidden>
       <h3>THE BATTLE <span class="num ver"></span></h3>
-      <p>© 2026 THE BATTLE 製作團隊</p>
-      <p>本軟體供個人與教學使用。未經製作團隊同意，請勿販售或改作後散布。</p>
+      <p>©THE BATTLE by Haoen&nbsp;Kuo</p>
+      <p>本軟體供個人與教學使用。未經 Haoen&nbsp;Kuo 同意，請勿販售或改作後散布。</p>
       <h3>第三方元件</h3>
       <p>本軟體使用的第三方元件，均依各自的授權條款使用及標示。展開可以看授權全文。</p>
       <div id="lics"></div>
