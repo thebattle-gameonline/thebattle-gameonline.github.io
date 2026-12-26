@@ -4,75 +4,156 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#FFD60A">
-<meta name="robots" content="noindex">
-<meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' wss:; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-<title>THE BATTLE 連線測試</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' wss:; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>THE BATTLE</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="test.css">
-<script type="module" src="test.js"></script>
+<link rel="stylesheet" href="app.css">
+<script src="wasm_exec.js"></script>
+<script type="module" src="app.js"></script>
 </head>
 <body>
-<header>
-  <h1><span class="w1">THE BATTLE</span><span class="w2">連線測試</span></h1>
-  <div class="row"><button type="button" class="btn sm" id="mode">夜間模式</button><button type="button" class="btn sm" id="help">說明</button></div>
-</header>
-<main>
-  <p class="err" id="fatal" role="alert" hidden></p>
 
-  <form id="join" class="card" novalidate>
-    <h2>兩支手機用同一個房號</h2>
-    <label class="fld">你的暱稱<input id="nick" maxlength="8" autocomplete="nickname" placeholder="最多 8 個字"></label>
-    <label class="fld">房號<input id="code" class="num" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
-    <fieldset><legend>現在用哪種網路</legend>
-      <div class="pick"><label><input type="radio" name="net" value="行動網路"><span>行動網路</span></label><label><input type="radio" name="net" value="Wi-Fi"><span>Wi-Fi</span></label><label><input type="radio" name="net" value="其他"><span>其他</span></label></div>
-    </fieldset>
-    <p class="err" id="jerr" role="alert" hidden></p>
-    <button class="btn red big" id="go">開始測試</button>
-  </form>
-
-  <section id="run" hidden>
-    <div class="card code">
-      <div><h2>房號</h2><p class="num big" id="rcode"></p></div>
-      <div class="row wrap"><button type="button" class="btn blue" id="link">複製網址</button><button type="button" class="btn" id="leave">離開</button></div>
-      <p class="soft">把網址傳給另一支手機，打開後按「開始測試」。</p>
+<main id="lobby" class="lb" hidden>
+  <div class="lart">
+    <svg viewBox="0 0 840 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <g class="ln" stroke-width="9" stroke-linejoin="round">
+        <g class="sh"><path d="M144 22 274 97V247L144 322 14 247V97Z"/><path d="M414 22 544 97V247L414 322 284 247V97Z"/><path d="M684 22 814 97V247L684 322 554 247V97Z"/><path d="M9 402 139 477V627L9 702-121 627V477Z"/><path d="M279 402 409 477V627L279 702 149 627V477Z"/><path d="M549 402 679 477V627L549 702 419 627V477Z"/></g>
+        <path fill="#4D8DFF" d="M130 8 260 83V233L130 308 0 233V83Z"/><path fill="#FF5FAE" d="M400 8 530 83V233L400 308 270 233V83Z"/><path fill="#19C37D" d="M670 8 800 83V233L670 308 540 233V83Z"/>
+        <path fill="#B07CFF" d="M-5 388 125 463V613L-5 688-135 613V463Z"/><path fill="#FF7A1A" d="M265 388 395 463V613L265 688 135 613V463Z"/><path fill="#FBF6E9" d="M535 388 665 463V613L535 688 405 613V463Z"/>
+      </g>
+      <g fill="#111"><path d="M130 62 182 156H78Z"/><path d="M400 58 452 110 400 162 348 110Z"/><path d="M670 56 685 92 723 95 694 120 703 158 670 137 637 158 646 120 617 95 655 92Z"/><circle cx="265" cy="592" r="46"/><path d="M494 548H576V630H494Z"/></g>
+    </svg>
+    <h1 class="lword"><span class="w1">THE</span><span class="w2">BATTLE</span></h1>
+  </div>
+  <div class="lform">
+    <div class="lnick">
+      <div class="fld"><label for="nick">你的暱稱</label><input id="nick" maxlength="8" autocomplete="nickname" placeholder="最多 8 個字"></div>
+      <button type="button" class="btn sq modebtn"></button>
+      <button type="button" class="btn sq" data-help="rules">說明</button>
     </div>
-
-    <ol class="steps card" aria-live="polite">
-      <li id="s1"><b>公共配對網路</b><span></span></li>
-      <li id="s2"><b>找到對方</b><span></span></li>
-      <li id="s3"><b>互傳資料</b><span></span></li>
-    </ol>
-
-    <div id="peers"></div>
-
-    <div class="card">
-      <h2>測試結果</h2>
-      <pre id="report"></pre>
-      <button type="button" class="btn yellow big" id="copy">複製結果</button>
-    </div>
-  </section>
+    <button type="button" id="back" class="btn blue big" hidden></button>
+    <form id="fjoin" class="card" novalidate>
+      <h2>加入房間</h2>
+      <div class="fld"><label for="code">輸入好友給你的 4&nbsp;碼房號</label>
+        <div class="row"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn blue" id="bjoin">加入</button></div></div>
+      <p class="err" role="alert" hidden></p>
+    </form>
+    <form id="fnew" class="card" novalidate>
+      <h2>建立房間</h2>
+      <div class="fld"><span id="capl">人數上限</span><div class="caps" role="group" aria-labelledby="capl"></div></div>
+      <button class="btn red big">建立房間並取得房號</button>
+      <p class="err" role="alert" hidden></p>
+    </form>
+  </div>
 </main>
-<footer>© 2026 THE BATTLE 製作團隊　<span class="num" id="ver"></span></footer>
 
-<dialog id="dlg" aria-labelledby="dh">
-  <div class="dhead"><h2 id="dh">說明</h2><button type="button" class="btn sm" id="close">關閉</button></div>
-  <h3>怎麼測</h3>
-  <ol>
-    <li>兩支手機都關掉 Wi-Fi，改用行動網路。</li>
-    <li>輸入同一個房號，按「開始測試」。</li>
-    <li>三個步驟都變綠色後，再等 10&nbsp;秒。</li>
-    <li>其中一支切到別的 App，過 20&nbsp;秒再回來。</li>
-    <li>兩支都按「複製結果」，把內容傳回來。</li>
-  </ol>
-  <h3>哪些人看得到你的 IP 位址</h3>
-  <p>同一個房間的玩家、公共配對網路，以及 Google 和 Cloudflare 的連線偵測服務。測試訊息由玩家直接互傳，不經過這些服務。</p>
-  <p>測試結果不含 IP 位址，也不會自動上傳。</p>
-  <h3>版權與授權</h3>
-  <p>THE BATTLE 連線測試，© 2026 THE BATTLE 製作團隊。僅供測試連線使用。</p>
-  <p>使用的第三方元件均依各自的授權條款使用及標示，點名稱可以看授權全文。</p>
-  <details data-lic="Trystero-MIT.txt"><summary>Trystero 0.27.0（MIT）</summary><p>https://github.com/dmotz/trystero</p><pre></pre></details>
-  <details data-lic="noble-secp256k1-MIT.txt"><summary>noble-secp256k1 3.2.0（MIT）</summary><p>https://github.com/paulmillr/noble-secp256k1</p><pre></pre></details>
+<main id="room" class="rm" hidden>
+  <header class="rtop">
+    <h1><span>房號</span><span class="rcode num"></span></h1>
+    <div class="rside">
+      <p>把房號傳給好友，<br>2&nbsp;到 6&nbsp;人就能開戰。</p>
+      <div class="row wrap"><button type="button" class="btn" id="copy">複製房號</button><button type="button" class="btn" id="copyurl">複製網址</button><button type="button" class="btn modebtn"></button><button type="button" class="btn" data-help="rules">說明</button></div>
+    </div>
+  </header>
+  <div class="rgrid"></div>
+  <footer class="rfoot">
+    <p id="rtip"></p>
+    <div class="row"><button type="button" class="btn flat" id="leave">離開</button><button type="button" class="btn flat go" id="ready"></button></div>
+  </footer>
+</main>
+
+<main id="game" class="bt" hidden>
+  <header class="top">
+    <h1 class="logo disp"><span>THE</span><span>BATTLE</span></h1>
+    <div class="time num" role="timer" aria-label="本局剩餘時間"></div>
+    <div class="tugbox"><div class="tugcap"><span>即時勢力</span><span class="soft" id="tugn"></span></div><div class="tug" role="img" aria-label="即時勢力拔河條"></div></div>
+    <div class="mine"><div class="sc"><span class="soft">總分</span><span class="num" id="score"></span></div><div class="combo disp"></div></div>
+  </header>
+  <div class="news"><span class="tag"></span><span class="txt" aria-live="polite"></span><button type="button" id="menu">選單</button></div>
+  <section class="map" aria-label="對戰地圖">
+    <div class="field"><div class="roster"></div><div class="stage"><div class="board"></div></div></div>
+    <div class="strip"><div class="ap num"><small>AP</small><span></span></div><div class="tgt" aria-live="polite"><b></b><span></span></div><button type="button" class="act"></button></div>
+  </section>
+  <section class="quiz" aria-label="題目">
+    <div class="lvs" role="group" aria-label="選擇題目難度"></div>
+    <div class="bar"><i></i><span></span></div>
+    <p class="q" lang="en"></p>
+    <div class="opts"></div>
+  </section>
+  <section class="items" aria-label="道具"><div class="coin"><span>金幣</span><span class="num"></span></div></section>
+  <div class="foe" role="dialog" aria-label="選擇對手" hidden></div>
+  <div class="veil" id="veil" role="status" hidden><strong></strong></div>
+</main>
+
+<main id="end" class="rs" hidden>
+  <section class="swin">
+    <svg class="stri" viewBox="0 0 260 290" aria-hidden="true"><path d="M142 22 252 85V213L142 277 32 213V85Z" fill="#111"/><path d="M130 8 240 71V199L130 263 20 199V71Z" fill="#FFE100" stroke="#111" stroke-width="10" stroke-linejoin="round"/><g transform="translate(76 80) scale(4.5)"><path class="wsym" fill="#111"/></g></svg>
+    <h1 class="sbig"><span id="wname"></span><span id="wtxt"></span></h1>
+    <p id="wsub"></p>
+  </section>
+  <div class="smain">
+    <section><h2>最終排名</h2><ol id="rank"></ol></section>
+    <section><h2 id="wh"></h2><div id="words"></div></section>
+    <div class="row sfoot"><button type="button" class="btn red big" id="again">同房再戰</button><button type="button" class="btn big" id="home">回大廳</button></div>
+  </div>
+</main>
+
+<div id="toast" role="alert" hidden></div>
+<div id="lost" class="veil" role="status" hidden><strong>重新連線中</strong><span>你的領地和分數都還在。</span><button type="button" class="btn">離開房間</button></div>
+
+<dialog id="menud" aria-label="選單"><div class="mcol"><button type="button" class="btn modebtn"></button><button type="button" class="btn" data-help="rules">遊戲說明</button><button type="button" class="btn red" id="quit">離開對戰</button><button type="button" class="btn" data-close>繼續對戰</button></div></dialog>
+
+<dialog id="help" aria-label="說明">
+  <header><h2>說明</h2><button type="button" class="btn" data-close>關閉</button></header>
+  <div class="hbody">
+    <nav><button type="button" data-tab="rules">遊戲規則</button><button type="button" data-tab="items">道具</button><button type="button" data-tab="net">連線</button><button type="button" data-tab="legal">版權與授權</button></nav>
+    <div class="hpane" data-pane="rules">
+      <h3>怎麼贏</h3>
+      <p>一局 6&nbsp;分鐘，總分最高的人獲勝。同分時，依序比領地數、總答對率、剩餘金幣。</p>
+      <h3>答題</h3>
+      <table><thead><tr><th>難度</th><th>限時</th><th>得分</th><th>AP</th><th>金幣</th><th>答錯凍結</th></tr></thead><tbody>
+        <tr><th>基礎題</th><td>10&nbsp;秒</td><td>100</td><td>1</td><td>10</td><td>2&nbsp;秒</td></tr>
+        <tr><th>進階題</th><td>15&nbsp;秒</td><td>200</td><td>2</td><td>20</td><td>3&nbsp;秒</td></tr>
+        <tr><th>魔王題</th><td>25&nbsp;秒</td><td>400</td><td>4</td><td>40</td><td>5&nbsp;秒</td></tr></tbody></table>
+      <p>答錯不扣分，但連擊歸零並凍結；超時也算答錯。答對魔王題，有三成機會得到道具。</p>
+      <h3>搶地</h3>
+      <table><thead><tr><th>行動</th><th>花費</th><th>效果</th></tr></thead><tbody>
+        <tr><th>擴張中立區</th><td>1&nbsp;AP</td><td>得 20&nbsp;分</td></tr>
+        <tr><th>強化領地</th><td>1&nbsp;AP</td><td>對手要多花 1&nbsp;AP，最多 2&nbsp;級</td></tr>
+        <tr><th>攻擊對手領地</th><td>2&nbsp;AP&nbsp;起</td><td>得 50&nbsp;分</td></tr>
+        <tr><th>攻打主堡</th><td>3&nbsp;AP</td><td>攻打 3&nbsp;次打破，得 300&nbsp;分</td></tr></tbody></table>
+      <p>只能從連著自己主堡的領地出兵。主堡被打破會立刻修復，沒有人會被淘汰。</p>
+      <h3>補給線</h3>
+      <p>連著主堡的領地，每格每 10&nbsp;秒得 10&nbsp;分。被切斷的領地會畫上斜線：不得分、不能出兵，對手攻擊也少花 1&nbsp;AP。接回主堡就會恢復。</p>
+    </div>
+    <div class="hpane" data-pane="items" hidden>
+      <p>道具可以用金幣買，也會從魔王題和地圖上的補給箱得到。每次使用都要再確認一次。</p>
+      <dl id="itemdl"></dl>
+      <p>同一位玩家被干擾後，有 10&nbsp;秒不會再被干擾。</p>
+    </div>
+    <div class="hpane" data-pane="net" hidden>
+      <h3>玩家直接互連</h3>
+      <p>對戰資料在玩家的瀏覽器之間直接傳送，並且加密，不經過專屬伺服器。公共配對網路只用來找到彼此。</p>
+      <p>直接互連時，同房玩家的裝置會知道彼此的 IP&nbsp;位址。請只和認識的人對戰。</p>
+      <h3>對戰時請保持畫面開啟</h3>
+      <p>手機切到其他 App 會暫時斷線，回來後自動接回，AP、分數和領地都保留。離開時，題目和比賽時間照樣倒數。</p>
+      <p>房主離開時，由下一位玩家接手，比賽繼續。</p>
+      <h3>題目由對手出</h3>
+      <p>你的題目由另一位玩家的瀏覽器抽出，作答後才公開答案。每個人的瀏覽器都會核對答案和得分，對不上就會提醒。</p>
+      <p>出題的人斷線時，換另一人出題，不扣分，也會重新計時。對手全部斷線超過 10&nbsp;秒時，暫時由自己的瀏覽器出題。</p>
+      <h3>連不上時</h3>
+      <p>學校或公司的網路可能擋住直接互連。請改用手機的行動網路，或換一個 Wi-Fi 再試。</p>
+    </div>
+    <div class="hpane" data-pane="legal" hidden>
+      <h3>THE BATTLE <span class="num ver"></span></h3>
+      <p>© 2026 THE BATTLE 製作團隊</p>
+      <p>本軟體供個人與教學使用。未經製作團隊同意，請勿販售或改作後散布。</p>
+      <h3>第三方元件</h3>
+      <p>本軟體使用的第三方元件，均依各自的授權條款使用及標示。展開可以看授權全文。</p>
+      <div id="lics"></div>
+      <p><a href="licenses/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener">查看授權總表</a></p>
+    </div>
+  </div>
 </dialog>
 </body>
 </html>
