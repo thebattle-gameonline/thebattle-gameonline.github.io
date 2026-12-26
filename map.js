@@ -45,6 +45,8 @@ export const mini = (land, rad, cols) => {
     + c.map((t) => `<polygon points="${pts(t)}" fill="${t[0] === 'o' ? '#2C8FB0' : t[0] === 'x' ? '#6B4B38' : t[0] === '=' ? '#FFB24A' : t[0] === '.' ? '#F4F1E6' : cols[t[0] - 1] || '#B9BEC6'}" stroke="#111" stroke-width="7"/>` + (t[0] === '=' ? `<path d="M${t[1] + 24} ${t[2] + 40}H${t[1] + 76}M${t[1] + 24} ${t[2] + 58}H${t[1] + 76}M${t[1] + 24} ${t[2] + 76}H${t[1] + 76}" stroke="#111" stroke-width="7"/>` : t[0] > '0' && t[0] < '7' ? `<path d="M${t[1] + 28} ${t[2] + 80}V${t[2] + 36}H${t[1] + 40}V${t[2] + 48}H${t[1] + 60}V${t[2] + 36}H${t[1] + 72}V${t[2] + 80}Z" fill="#111"/>` : '')).join('') + '</svg>';
 };
 
+// 鋸齒圓盤：十個尖齒
+const SAW = `<polygon points="${[...Array(20)].map((_, n) => { const r = n % 2 ? 13 : 21, a = n * Math.PI / 10; return (r * Math.sin(a)).toFixed(1) + ',' + (-r * Math.cos(a)).toFixed(1); }).join(' ')}" fill="#FF7A1A" stroke="#111" stroke-width="4.5" stroke-linejoin="round"/><circle r="5" fill="#111"/>`;
 export function createMap(box, g, side, pick) {
   const rad = g.r, at = {}, tiles = [], calm = matchMedia('(prefers-reduced-motion:reduce)');
   for (let r = -rad; r <= rad; r++) for (let q = -rad; q <= rad; q++) if (Math.abs(q + r) <= rad) { at[q + ',' + r] = tiles.length; tiles.push({ q, r, base: -1, land: g.land[tiles.length], x: 100 * (q + r / 2 + rad), y: 86.6 * (r + rad) }); }
@@ -109,7 +111,7 @@ export function createMap(box, g, side, pick) {
     Object.assign(e.style, { left: (t.x - X0) / W * 100 + '%', top: (t.y - Y0) / H * 100 + '%', width: 100 / W * 100 + '%', height: 115.47 / H * 100 + '%' });
     box.append(e);
   });
-  const fx = mk('svg', { class: 'fx', viewBox: view, 'aria-hidden': 'true' }, box), aimG = mk('g', { class: 'aimg' }, fx), shockG = mk('g', { class: 'shockg' }, fx);
+  const fx = mk('svg', { class: 'fx', viewBox: view, 'aria-hidden': 'true' }, box), aimG = mk('g', { class: 'aimg' }, fx), shockG = mk('g', { class: 'shockg' }, fx), wallG = mk('g', { class: 'wallg' }, fx), mineG = mk('g', { class: 'mineg' }, fx), guards = {};
 
   let sig = '', aimSig = '', shockSig = '', T = g.tiles, pops = [];
   const lift = (i) => T[i][0] >= 0 ? UP : 0;
@@ -161,6 +163,25 @@ export function createMap(box, g, side, pick) {
         shockG.textContent = '';
         for (const i of G.sys.shock || []) mk('g', { transform: `translate(${tiles[i].x} ${tiles[i].y - lift(i)})` }, shockG).innerHTML = `<g class="warn"><polygon points="${inner(.92)}" fill="none" stroke="#111" stroke-width="16"/><polygon points="${inner(.92)}" fill="none" stroke="#FFE100" stroke-width="8" stroke-dasharray="16 10"/><path d="${ZAP}" transform="translate(23 28) scale(2.3)" fill="#FFE100" stroke="#111" stroke-width="2.6" stroke-linejoin="round"/></g>`;
       }
+    },
+    // 主堡剛被打破：外圍的保護罩和剩下的秒數；秒數是 0 時移除
+    wall(i, s) {
+      let e = guards[i];
+      if (!s) { if (e) { e.remove(); delete guards[i]; } return; }
+      if (!e) {
+        e = guards[i] = mk('g', { transform: `translate(${tiles[i].x} ${tiles[i].y - lift(i)})` }, wallG);
+        e.innerHTML = `<polygon class="wallr" points="${inner(.95)}" stroke="#111" stroke-width="15"/><polygon class="wallr" points="${inner(.95)}" stroke="#8FE9FF" stroke-width="8"/><g transform="translate(50 108)"><rect x="-40" y="-15" width="80" height="31" fill="#8FE9FF" stroke="#111" stroke-width="5"/><text y="8.5" text-anchor="middle" fill="#111"></text></g>`;
+      }
+      const t = e.querySelector('text'), small = tiles[i].e.offsetWidth < 66, v = small ? '' + s : '保護 ' + s; // 格子很小時只留大的秒數
+      e.classList.toggle('small', small);
+      if (t.textContent !== v) t.textContent = v;
+    },
+    // 自己的地雷：格子左下角的小鋸齒圖示；-1 是沒有
+    mine(i) {
+      const k = i < 0 ? '' : i + ',' + T[i][1];
+      if (mineG.dataset.k === k) return;
+      mineG.dataset.k = k; mineG.innerHTML = '';
+      if (i >= 0) mk('g', { transform: `translate(${tiles[i].x + 50} ${tiles[i].y - lift(i) + (T[i][1] ? 62 : 82)})` }, mineG).innerHTML = SAW;
     },
     // 護盾就位：該格的護盾閃爍三次
     shield(i) {

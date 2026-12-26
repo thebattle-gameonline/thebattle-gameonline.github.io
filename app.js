@@ -1,5 +1,5 @@
 // THE BATTLE 畫面：結果由 rules.wasm 決定，這裡只負責顯示與送出操作。
-import { net } from './net.js';
+import { net, clock } from './net.js';
 import { createMap, mini } from './map.js';
 import { createScene } from './scene.js';
 import { createSound } from './sound.js';
@@ -22,7 +22,7 @@ const SIDE = [
 const MAPS = [ // 順序和規則程式的 lands 相同
   ['經典競技場', '均衡無死角，拼正面推進'], ['雙島斷橋', '兩格橋相連，小心斷鏈'], ['環形空島', '正中央挖空，繞圈搶邊境']
 ];
-const TIMES = [[270, '4\u00a0分\u00a030\u00a0秒', '剩 2\u00a0分鐘送農藥'], [360, '6\u00a0分鐘', '剩 3\u00a0分鐘送農藥']];
+const TIMES = [[270, '4\u00a0分\u00a030\u00a0秒'], [360, '6\u00a0分鐘']];
 const LV = [['基礎題', 1, 10, '#19C37D', 10], ['進階題', 2, 15, '#FFD60A', 20], ['魔王題', 4, 25, '#FF5A4D', 40]];
 const ITEM = {
   guard: ['自動護盾', '護盾', 50, 'M12 2 21 5V12Q21 19 12 22Q3 19 3 12V5ZM8 12 11 15 16 9', '按一下就好，自動保護最重要的一格，擋下一次攻擊。順序是主堡、補給線的咽喉、有強化的前線、其他前線。'],
@@ -30,8 +30,9 @@ const ITEM = {
   cut: ['50/50 刪去', '刪去', 30, 'M3 7H21M3 17H21M7 3 17 21', '答題倒數時，按題目上方的按鈕，刪掉兩個錯誤選項，每題限用一次。'],
   cross: ['十字爆破', '爆破', 80, 'M12 1 14 9 22 6 16 12 22 18 14 15 12 23 10 15 2 18 8 12 2 6 10 9Z', '點選相鄰的對手領地，攻擊旁邊就會出現這個按鈕。把那一格和周圍的對手領地都炸回中立，對主堡無效。'],
   drop: ['空降傘', '空降', 90, 'M2 11Q12-4 22 11ZM4 11 12 21 20 11M12 11V21', '點選碰不到的遠處格子，行動按鈕會自動變成空降佔領。不能降落在主堡。'],
-  spray: ['農藥', '農藥', 0, 'M12 2C6 2 3 6 3 11Q3 15 7 17V22H17V17Q21 15 21 11C21 6 18 2 12 2ZM8 10V12.5M16 10V12.5M10.5 18V22M13.5 18V22', '6\u00a0分鐘的局剩 3\u00a0分鐘、4\u00a0分\u00a030\u00a0秒的局剩 2\u00a0分鐘時，當時的第 1\u00a0名會得到一瓶，一局只有一瓶，不能購買。使用後，所有對手的畫面中間會跳出一題進階題，答完才能做其他事。答對得 10\u00a0金幣，答錯或超時凍結 3\u00a0秒。免疫和護盾都擋不住。']
+  spray: ['農藥', '農藥', 0, 'M12 2C6 2 3 6 3 11Q3 15 7 17V22H17V17Q21 15 21 11C21 6 18 2 12 2ZM8 10V12.5M16 10V12.5M10.5 18V22M13.5 18V22', '6\u00a0分鐘的局剩 3\u00a0分鐘、4\u00a0分\u00a030\u00a0秒的局剩 2\u00a0分鐘時，當時的第 1\u00a0名會得到一瓶，一局只有一瓶，不能購買。使用後，所有對手的畫面中間會跳出一題進階題，答完才能做其他事。正在答的題目會先暫停，之後從剩下的時間繼續。答對得 10\u00a0金幣，答錯或超時凍結 3\u00a0秒。免疫和護盾都擋不住。']
 };
+ITEM.mine = ['地雷', '地雷', 0, 'M2 12A10 9.5 0 0 1 22 12L19.5 16 17 11.5 14.5 16 12 11.5 9.5 16 7 11.5 4.5 16ZM3 18.5Q12 25 21 18.5', '金幣達到標準時，畫面上方會跳出通知，問你要不要埋。4\u00a0分\u00a030\u00a0秒的局要 50\u00a0金幣，6\u00a0分鐘的局要 60\u00a0金幣。系統會把地雷藏在你最容易被攻擊的邊境，只有你看得到鋸齒圖示。對手攻擊那一格時，攻擊會取消，AP\u00a0照扣，並且凍結 2.5\u00a0秒，你得到 10\u00a0金幣。一次只能埋一個，格子被別的方式奪走時，地雷也會消失。', '50\u00a0或 60\u00a0金幣'];
 const JAM = { // 一鍵干擾的兩種效果
   fog: ['迷霧塗鴉', '迷霧', 'M8 9H16V22H8ZM10 9V5H14V9M17 4H18M20 2H21M20 6H21', '遮住選項，要用手指或滑鼠擦開才能作答。'],
   rush: ['時間壓縮', '壓縮', 'M5 2H19M5 22H19M6 2Q6 9 12 12Q18 9 18 2M6 22Q6 15 12 12Q18 15 18 22', '下一題限時減半，最少保留 7\u00a0秒。']
@@ -44,6 +45,8 @@ const LICS = [
   ['JetBrains Mono', '字型', 'OFL-1.1', 'https://fonts.google.com/specimen/JetBrains+Mono', 'JetBrainsMono-OFL-1.1.txt'],
   ['Noto Sans TC', '字型', 'OFL-1.1', 'https://fonts.google.com/noto/specimen/Noto+Sans+TC', 'NotoSansTC-OFL-1.1.txt']
 ];
+const BLADE = 'M21.6 3.4C13.5-1.6 2.6 2 .9 14.6 4.6 8.2 11.4 5.7 19.8 8.1Z', SHAFT = 'M19.6 1 22.2 2 12.6 23.6 10 22.6Z', GRIP = 'M16.9 12.4 21.4 14.4 20.6 16.3 16.1 14.3Z';
+const SCYTHE = SHAFT + GRIP + BLADE;
 const NB = '\u00a0';
 const TAG = { // 排行榜的狀態小圖示
   want: 'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20ZM12 6a6 6 0 1 1 0 12a6 6 0 1 1 0-12ZM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6Z',
@@ -61,8 +64,10 @@ document.addEventListener('DOMContentLoaded', () => {
   let ready = false, pending = null, sess = null, form = null;
   let R = null, G = null, END = null, screen = '';
   let fighting = false, endT = 0, wait = 0, qEnd = 0, holdEnd = 0;
-  let target = -1, blast = false, scene = null, safeT = [], sys = { next: 0, bounty: 0, shock: 0 }, evT = { kind: '', at: 0 }, fights = [], sceneT = 0, boltT = 0, lastSec = 0, zapT = 0, lastPre = 0, rooms = null, asks = [], busy = 0, sentQ = 0, sentI = -1, wiped = 0, fogQ = 0, board = null, news = [], newsT = 0, saidFinal = false;
+  let target = -1, blast = false, scene = null, safeT = [], wallT = [], wallK = '', sys = { next: 0, bounty: 0, shock: 0 }, evT = { kind: '', at: 0 }, fights = [], sceneT = 0, boltT = 0, lastSec = 0, zapT = 0, lastPre = 0, rooms = null, asks = [], busy = 0, sentQ = 0, sentI = -1, wiped = 0, fogQ = 0, board = null, news = [], newsT = 0, saidFinal = false;
   let alertT = 0, apLag = 0, lockT = 0;
+  let rp = null, froze = 0, rpOpen = 0, rpEnd = 0, rpHold = 0, rpSent = 0, rpPick = -1, rpMs = 0, rpT = 0, rpNum = 0; // 搶奪鐮刀：froze 是對戰停住的時間，rpOpen 是題目出現的時間
+  let stunT = 0, stunOn = false, layT = 0, layNo = 0; // 踩到地雷凍結到什麼時候；layNo 是按了「不用」時的價格
   let gas = null, gasEnd = 0, gasHold = 0, gasSent = 0, gasPick = -1, shouts = [], shoutT = 0; // 農藥的強迫題、中間的大字提醒
   try { sess = JSON.parse(store.get(sessionStorage, 'seat')); } catch { /* 沒有保存的座位 */ }
 
@@ -72,7 +77,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.mute').forEach((b) => { b.onclick = () => { const off = !snd.muted; store.set(localStorage, 'mute', off ? '1' : null); snd.mute(off); showMute(); }; });
   document.querySelectorAll('.tunebtn').forEach((b) => { b.onclick = () => { snd.tune = !snd.tune; store.set(localStorage, 'tune', snd.tune ? null : '0'); showTune(); }; });
   showMute(); showTune();
-  const leftSec = () => (endT - Date.now()) / 1000;
+  const leftSec = () => (endT - (rp ? froze : clock())) / 1000;
 
   /* ---------- 連線 ---------- */
   const send = (m) => net.send(m);
@@ -90,18 +95,18 @@ document.addEventListener('DOMContentLoaded', () => {
     sess = s;
     store.set(sessionStorage, 'seat', s ? JSON.stringify(s) : null);
     if (!s) store.set(sessionStorage, 'snap', null);
-    store.set(localStorage, 'seat', s ? JSON.stringify({ ...s, at: Date.now(), live: Date.now() }) : null);
+    store.set(localStorage, 'seat', s ? JSON.stringify({ ...s, at: clock(), live: clock() }) : null);
   };
   // 分頁還在使用座位時持續登記，其他分頁就不會顯示「回到房間」而搶走它。
   const hold = (live) => {
     if (!sess) return;
     let s = null;
     try { s = JSON.parse(store.get(localStorage, 'seat')); } catch { /* 沒有保存的座位 */ }
-    if (s && s.key === sess.key) store.set(localStorage, 'seat', JSON.stringify({ ...s, at: Date.now(), live }));
+    if (s && s.key === sess.key) store.set(localStorage, 'seat', JSON.stringify({ ...s, at: clock(), live }));
   };
   addEventListener('pagehide', () => { snap(); hold(0); });
-  addEventListener('pageshow', () => hold(Date.now()));
-  setInterval(() => { hold(Date.now()); if (screen === 'lobby') lobbyBack(); }, 3000);
+  addEventListener('pageshow', () => hold(clock()));
+  setInterval(() => { hold(clock()); if (screen === 'lobby') lobbyBack(); }, 3000);
   let key = '';
   const on = {
     joined(m) { setSess({ code: m.code, nick: nick.value.trim(), key }); veil(); END = null; },
@@ -113,7 +118,7 @@ document.addEventListener('DOMContentLoaded', () => {
     moved() { sess = null; store.set(sessionStorage, 'seat', null); veil(); R = G = END = null; show('lobby'); toast('已經在另一個視窗繼續'); },
     left() { setSess(null); veil(); R = G = END = null; show('lobby'); lobbyBack(); },
     err(m) { veil(); const e = $('.err', form || $('#fjoin')) || $('.err'); e.textContent = m.m; e.hidden = false; if (e.getBoundingClientRect().bottom > innerHeight) toast(m.m); },
-    no(m) { busy = 0; sentQ = gasSent = 0; toast(m.m); if (G) paint(); },
+    no(m) { busy = 0; sentQ = gasSent = rpSent = 0; toast(m.m); if (G) paint(); },
     room(m) { R = m; if (!END || screen !== 'game') G = null; if (!END) show('room'); announce(); if (screen === 'room') paintRoom(); }, // 頒獎時還在對戰畫面，等切到結算才清掉
     game: onGame,
     end: onEnd
@@ -198,14 +203,14 @@ document.addEventListener('DOMContentLoaded', () => {
     let s = null;
     try { s = JSON.parse(store.get(localStorage, 'seat')); } catch { /* 沒有保存的座位 */ }
     const b = $('#back');
-    b.hidden = !(s && Date.now() - s.at < 6e5 && Date.now() - (s.live || 0) > 1e4);
+    b.hidden = !(s && clock() - s.at < 6e5 && clock() - (s.live || 0) > 1e4);
     if (!b.hidden) { b.textContent = '回到房間 ' + s.code; b.onclick = () => { if (ready) back({ code: s.code, nick: s.nick, key: s.key }); }; }
   }
 
   /* ---------- 等待房間 ---------- */
   let roll = 0, dice = 0, locked1 = -1, nudged = false, seen = false; // 隨機抽選的動畫、看過的抽選次數、上次鎖定的地圖、是否已捲到選地圖的位置、是否畫過這個房間
   const steps = ['玩家準備', '選擇地圖', '開始對戰'].map((t, i) => { const e = el('li', '', $('.steps')); el('b', 'num', e, i + 1); el('span', '', e, t); return e; });
-  const times = TIMES.map(([s, t, d]) => { const b = el('button', 'press', $('.times')); b.type = 'button'; el('b', '', b, t); el('small', '', b, d); b.onclick = () => { sfx('click'); send({ t: 'time', i: s }); }; return b; });
+  const times = TIMES.map(([s, t]) => { const b = el('button', 'press', $('.times')); b.type = 'button'; el('b', '', b, t); b.onclick = () => { sfx('click'); send({ t: 'time', i: s }); }; return b; });
   const cards = MAPS.map(([t, d], i) => { const b = el('button', 'mcard press', $('.maps')); b.type = 'button'; el('span', 'pic p' + i, b); el('b', '', b, t); el('small', '', b, d); el('i', 'seal', b, '已鎖定'); b.onclick = () => { if (!roll) { sfx('click'); send({ t: 'map', i }); } }; return b; });
   $('#dice').onclick = () => { if (!roll) { sfx('click'); send({ t: 'map', i: MAPS.length }); } };
   // 隨機抽選：所有人都看到光框輪流跳動，最後停在抽中的地圖
@@ -281,17 +286,28 @@ document.addEventListener('DOMContentLoaded', () => {
   copyBtn($('#copyurl'), '複製網址', '已複製網址', () => location.href.split('#')[0] + '#' + R.code);
 
   /* ---------- 對戰 ---------- */
-  const lvEl = LV.map((l, i) => { const b = el('button', 'lv press', $('.lvs')); b.type = 'button'; b.style.setProperty('--c', l[3]); el('b', '', b, l[0]); el('span', '', b, `+${l[1]}${NB}AP，${l[2]}${NB}秒`); el('small', '', b, `+${l[4]}${NB}金幣，答錯凍結${NB}${[2, 3, 5][i]}${NB}秒`); const k = el('em', '', b); k.setAttribute('aria-hidden', 'true'); for (let n = 0; n < 3; n++) el('i', n <= i ? 'on' : '', k); if (i === 2) b.classList.add('boss'); b.onclick = () => { if (busy > Date.now()) return; busy = Date.now() + 600; sfx('click'); send({ t: 'ask', lv: i }); }; return b; });
+  const lvEl = LV.map((l, i) => { const b = el('button', 'lv press', $('.lvs')); b.type = 'button'; b.style.setProperty('--c', l[3]); el('b', '', b, l[0]); el('span', '', b, `+${l[1]}${NB}AP，${l[2]}${NB}秒`); el('small', '', b, `+${l[4]}${NB}金幣，答錯凍結${NB}${[2, 3, 5][i]}${NB}秒`); const k = el('em', '', b); k.setAttribute('aria-hidden', 'true'); for (let n = 0; n < 3; n++) el('i', n <= i ? 'on' : '', k); if (i === 2) b.classList.add('boss'); b.onclick = () => { if (busy > clock()) return; busy = clock() + 600; sfx('click'); send({ t: 'ask', lv: i }); }; return b; });
   const optEl = [0, 1, 2, 3].map((i) => { const b = el('button', 'opt press', $('.opts')); b.type = 'button'; el('i', 'num', b); el('span', '', b); b.onclick = () => { const q = G.me.q; if (sentQ === q.id) return; sentQ = q.id; sentI = i; sfx('click'); b.classList.add('sent'); send({ t: 'ans', q: q.id, i }); }; return b; });
-  const quick = (id, box, html) => { const b = $(box); b.innerHTML = sym(ITEM[id][3]) + html; b.onclick = () => { if (busy > Date.now()) return; busy = Date.now() + 500; b.disabled = true; send({ t: 'item', item: id, i: -1 }); }; return b; };
+  const quick = (id, box, html) => { const b = $(box); b.innerHTML = sym(ITEM[id][3]) + html; b.onclick = () => { if (busy > clock()) return; busy = clock() + 500; b.disabled = true; send({ t: 'item', item: id, i: -1 }); }; return b; };
   const guardB = quick('guard', '#bguard', '<span><b>自動護盾</b><small></small></span>'), jamB = quick('jam', '#bjam', '<i class="cool"></i><span><b></b><small></small></span><em></em>'), cutB = quick('cut', '#bcut', '<span><b>50/50</b><small></small></span>');
   const sprayB = quick('spray', '#bspray', '<span><b>農藥</b><small>全體出題</small></span>');
+  /* 地雷：金幣達到標準時，問要不要埋；按「不用」後，等下次再達到標準才問 */
+  $('#minep .mi').innerHTML = sym(ITEM.mine[3]);
+  $('#mineno').onclick = () => { layNo = G.me.lay || 0; sfx('click'); paintMine(); };
+  $('#mineok').onclick = () => { if (busy > clock()) return; busy = clock() + 500; $('#mineok').disabled = true; send({ t: 'item', item: 'mine', i: -1 }); };
+  function paintMine() {
+    const lay = G.me.lay, box = $('#minep'); if (G.me.coin < layNo || G.me.mine >= 0) layNo = 0; // 金幣低於標準再達到，才會再問
+    const on = lay > 0 && !layNo && !gas && !rp && !G.over && Math.max(wait, layT) <= clock() && !stunned();
+    if (on) { setText($('#minep b'), `花 ${lay}${NB}金幣埋地雷？`); $('#mineok').disabled = busy > clock(); if (box.hidden) sfx('ready'); }
+    if (box.hidden === on) box.hidden = !on;
+  }
+  const stunned = () => stunT > (rp ? froze : clock());
   /* 農藥：強迫題在畫面中間，答完前蓋住其他操作 */
   const gasEl = [0, 1, 2, 3].map((i) => { const b = el('button', 'opt press', $('.gopts')); b.type = 'button'; b.lang = 'en'; el('i', 'num', b); el('span', '', b); b.onclick = () => { if (!gas || !gas.q || gasSent === gas.q.id) return; gasSent = gas.q.id; gasPick = i; sfx('click'); send({ t: 'ans', q: gas.q.id, i }); paintGas(); }; return b; });
   function paintGas() {
-    const box = $('#gas'), on = !!gas && !G.over, opened = on && box.hidden;
+    const box = $('#gas'), on = !!gas && !G.over && !rp, opened = on && box.hidden, cover = on || !!rp;
     box.hidden = !on;
-    document.querySelectorAll('#game>.top,#game>.news,#game>.map,#game>.quiz,#game>.items').forEach((e) => { if (e.inert !== on) e.inert = on; });
+    document.querySelectorAll('#game>.top,#game>.news,#game>.map,#game>.quiz,#game>.items').forEach((e) => { if (e.inert !== cover) e.inert = cover; });
     if (!on) return;
     if (opened) { $('#menud').close(); $('#help').close(); $('.gbox').focus({ preventScroll: true }); }
     const q = gas.st > 1 ? gas.q : null, done = !!q && q.ans !== undefined, qe = $('.gq'), by = $('.gby'), k = q ? q.id + '-' + done : gas.st + gas.ph;
@@ -304,35 +320,86 @@ document.addEventListener('DOMContentLoaded', () => {
     if (q) gasEl.forEach((b, i) => {
       const right = done && i === q.ans, bad = done && i === q.pick && !right;
       b.className = 'opt press' + (right ? ' right' : bad ? ' wrong' : done ? ' dim' : gasSent === q.id && gasPick === i ? ' sent' : '');
-      setText(b.firstChild, right ? '✓' : bad ? '✕' : 'ABCD'[i]); setText(b.lastChild, q.opts[i]); b.disabled = gas.ph !== 'ask';
+      setText(b.firstChild, right ? '✓' : bad ? '✕' : 'ABCD'[i]); setText(b.lastChild, q.opts[i]); b.disabled = gas.ph !== 'ask' || stunned();
     });
-    drawGas(Date.now());
+    drawGas(clock());
   }
   function drawGas(now) { // 倒數
     if (!gas || $('#gas').hidden) return;
-    const b = $('.gbar'), q = gas.q, ask = gas.st > 1 && gas.ph === 'ask', l = Math.max(0, gasEnd - now), h = Math.ceil(Math.max(0, gasHold - now) / 1000), end = gas.st > 1 && gas.ph === 'hold';
+    const b = $('.gbar'), q = gas.q, ask = gas.st > 1 && gas.ph === 'ask', l = Math.max(0, gasEnd - Math.max(now, stunT)), h = Math.ceil(Math.max(0, gasHold - now) / 1000), end = gas.st > 1 && gas.ph === 'hold';
     const c = 'bar gbar' + (ask ? l <= 5000 ? ' hurry' : '' : end ? q.ok ? ' good' : ' bad' : ' pick'); if (b.className !== c) b.className = c;
     b.firstChild.style.transform = `scaleX(${ask ? Math.min(1, l / 15000) : 0})`;
     setText(b.lastChild, ask ? `剩 ${Math.min(15, Math.ceil(l / 1000))} 秒` : end ? q.ok ? `答對，+10 金幣：${q.base} ${q.zh}` : `${q.pick === -2 ? '超時' : '答錯'}，凍結 ${h} 秒：${q.base} ${q.zh}` : gas.ph === 'hold' && !q.ok ? `還在凍結，剩 ${h} 秒` : gas.ph === 'lock' ? '正在核對答案' : '準備作答');
+  }
+  /* 搶奪鐮刀：對戰暫停，先倒數 3 秒，再讓所有人同時看到同一題 */
+  const xEl = [0, 1, 2, 3].map((i) => { const b = el('button', 'opt press', $('.xopts')); b.type = 'button'; b.lang = 'en'; el('i', 'num', b); el('span', '', b); b.onclick = () => { const now = clock(); if (!rp || rp.st !== 2 || now < rpOpen || rpSent === rp.id || rp.pick >= 0) return; rpSent = rp.id; rpPick = i; rpMs = now - rpOpen; sfx('click'); send({ t: 'reap', q: rp.id, i }); paintReap(); }; return b; });
+  $('.xart').innerHTML = `<svg viewBox="-1 -1 25 26" aria-hidden="true"><path class="w" d="${GRIP}"/><path class="w" d="${SHAFT}"/><path d="${BLADE}"/><path class="s" d="M4 8.6C7.4 5 12 3.6 17 4.3"/></svg>`;
+  const secs = (ms) => (Math.floor(ms / 10) / 100).toFixed(2) + NB + '秒';
+  function paintReap() {
+    const o = $('#reap'), opened = rp && o.hidden, now = clock();
+    o.hidden = !rp; $('#game').classList.toggle('reaping', !!rp);
+    if (!rp) return;
+    if (rp.st < 3) setText($('.xbox header span'), '對戰暫停');
+    if (opened) { $('#menud').close(); $('#help').close(); $('.xbox').focus({ preventScroll: true }); rpNum = 9; }
+    const on = rp.st > 1 && now >= rpOpen, end = rp.st > 2, mine = rp.pick >= 0 ? rp.pick : rpSent === rp.id ? rpPick : -1;
+    $('.xin').hidden = on; $('.xask').hidden = !on; $('.xopts').hidden = end; $('.xbox').classList.toggle('done', end);
+    if (on) {
+      const qe = $('.xq'), k = rp.id + '-' + end;
+      if (qe.dataset.k !== k) { qe.dataset.k = k; qe.textContent = ''; const s = el('span', '', qe); s.append(rp.q.pre); el('u', '', s, end ? rp.q.opts[rp.ans] : NB); s.append(rp.q.post); }
+      setText($('.xzh'), end ? `${rp.base} ${rp.zh}` : mine < 0 ? '答對而且最快的人，就能搶到鐮刀' : `你用了 ${secs(rp.pick >= 0 ? rp.ms : rpMs)}，時間到一起揭曉`);
+      xEl.forEach((b, i) => { b.className = 'opt press' + (mine === i ? ' sent' : mine >= 0 ? ' dim' : ''); setText(b.firstChild, 'ABCD'[i]); setText(b.lastChild, rp.q.opts[i]); b.disabled = mine >= 0; });
+    } else delete $('.xq').dataset.k;
+    // 玩家：作答中只顯示誰答完了，揭曉後依名次列出答案、用時和被收割的東西
+    const P = G.players, box = $('.xwho'), ok = (i) => end && rp.picks[i] === rp.ans, key = end ? 'end' + rp.id : on + rp.done.join() + rp.id;
+    if (box.dataset.k !== key) {
+      box.dataset.k = key; box.textContent = '';
+      const l = P.map((_, i) => i).filter((i) => !P[i].out);
+      if (end) l.sort((a, b) => (b === rp.win) - (a === rp.win) || ok(b) - ok(a) || (rp.picks[a] < 0) - (rp.picks[b] < 0) || rp.times[a] - rp.times[b]);
+      l.forEach((i) => {
+        const e = el('li', i === rp.win && end ? 'win' : rp.done[i] ? 'yes' : '', box), n = el('b', '', e); n.style.setProperty('--c', tint(i)); n.innerHTML = sym(SIDE[P[i].c][1]); el('span', '', n, P[i].n); if (i === G.you) el('u', '', n, '(你)');
+        if (!end) { el('em', '', e, rp.done[i] ? '已作答' : on ? '作答中' : '準備'); return; }
+        const pick = rp.picks[i], [g, v] = rp.got[i];
+        const w = el('span', 'xp ' + (ok(i) ? 'ok' : 'no'), e, pick < 0 ? '沒有作答' : (ok(i) ? '✓ ' : '✕ ')); if (pick >= 0) { const s = el('span', '', w, rp.q.opts[pick]); s.lang = 'en'; }
+        el('i', 'num', e, pick < 0 ? '' : secs(rp.times[i]));
+        el('em', '', e, i === rp.win ? '搶到鐮刀' : rp.win < 0 ? '' : g === 1 ? `被收割 1${NB}格` : g === 2 ? `被搶 ${v}${NB}金幣` : g === 3 ? `被搶 ${v}${NB}AP` : '沒有損失');
+      });
+    }
+    drawReap(now);
+  }
+  function drawReap(now) {
+    if (!rp) return;
+    const b = $('.xbar'), on = rp.st > 1 && now >= rpOpen, n = Math.ceil((rpOpen - now) / 1000), l = Math.max(0, rpEnd - now);
+    if (on && $('.xask').hidden) { sfx('horn'); paintReap(); return; }
+    const num = rp.st > 1 && !on && n <= 3 ? n : 0, x = $('.xnum');
+    $('.xart').hidden = !!num; x.hidden = !num;
+    if (num && num !== rpNum) { setText(x, '' + num); sfx('dong'); if (!calm.matches) x.animate([{ transform: 'scale(2)', opacity: 0 }, { transform: 'scale(.92)', opacity: 1, offset: .3 }, { transform: 'none' }], 380); }
+    if (num) rpNum = num;
+    if (!on) return;
+    const end = rp.st > 2, s = Math.ceil(l / 1000), c = 'bar xbar' + (end ? rp.win < 0 ? ' bad' : ' good' : l <= 3000 ? ' hurry' : '');
+    if (!end && s !== rpNum) { if (s <= 3 && s > 0) sfx('tick'); rpNum = s; }
+    if (b.className !== c) b.className = c;
+    b.firstChild.style.transform = `scaleX(${end ? 0 : l / 10000})`;
+    setText(b.lastChild, end ? rp.win < 0 ? '沒有人答對，鐮刀失效' : rp.win === G.you ? '你搶到鐮刀，收割所有對手！' : `${G.players[rp.win].n} 搶到鐮刀，收割所有對手！` : l ? `剩 ${s} 秒` : '準備揭曉');
+    if (end) setText($('.xbox header span'), `${Math.max(1, Math.ceil((rpHold - now) / 1000))}${NB}秒後繼續`);
   }
   // 中間的大字提醒。who 是使用道具的人，good 是好消息，ms 依重要程度決定停留多久。
   function shout(who, top, big, tip, icon, good, ms = 1700) {
     shouts.push([who, top, big, tip, icon, good, ms]);
     if (shouts.length > 2) shouts.shift();
-    if (Date.now() >= shoutT) nextShout();
+    if (clock() >= shoutT) nextShout();
   }
   function nextShout() {
     const x = shouts.shift(); if (!x || !G) return;
     const [who, top, big, tip, icon, good, ms] = x;
-    shoutT = Date.now() + ms + 50;
+    shoutT = clock() + ms + 50;
     const o = el('div', 'shout' + (good ? ' good' : ''), $('#game')), d = el('div', '', o), a = el('p', '', d);
     o.setAttribute('aria-hidden', 'true'); d.style.animationDuration = ms + 'ms';
     if (who >= 0) el('b', '', a, G.players[who].n).style.setProperty('--c', tint(who));
-    a.append(top); const s = el('strong', '', d); s.innerHTML = sym(icon); el('span', '', s, big); el('p', '', d, tip);
+    a.append(top); const s = el('strong', '', d); s.innerHTML = sym(icon); if (icon === SCYTHE) s.firstChild.style.strokeWidth = 1.2; el('span', '', s, big); el('p', '', d, tip);
     setTimeout(() => { o.remove(); nextShout(); }, ms);
   }
   function buildBoard(g) {
-    board = createMap($('.board'), g, SIDE, (i) => { target = i; sfx('click'); paint(); lockOn(); });
+    wallK = ''; board = createMap($('.board'), g, SIDE, (i) => { target = i; sfx('click'); paint(); lockOn(); });
     board.R = g.r; board.n = g.players.length; board.map = g.map;
     const ro = $('.roster'); ro.textContent = '';
     board.pl = g.players.map((p, i) => { const e = el('div', 'pl' + (i === g.you ? ' me' : ''), ro); e.style.setProperty('--c', SIDE[p.c][0]); e.innerHTML = `<i>${sym(SIDE[p.c][1])}</i><span><b><s></s>${i === g.you ? '<u>(你)</u>' : ''}</b><small class="num"></small></span><em></em>`; $('s', e).textContent = p.n; return e; });
@@ -340,7 +407,7 @@ document.addEventListener('DOMContentLoaded', () => {
     board.tug = g.players.map((p) => { const e = el('div', '', tg); e.style.background = SIDE[p.c][0]; e.innerHTML = sym(SIDE[p.c][1]) + '<span class="num"></span><em></em>'; return e; });
     target = board.tiles[g.players[g.you].base].near[0];
     blast = false; news = []; fights = []; evT = { kind: '', at: 0 }; saidFinal = false; lastSec = zapT = lastPre = 0; paintHow(g.players.length); $('#vs').hidden = true;
-    scene = createScene($('.stage'), g.players.map((p) => SIDE[p.c][0]), g.map, g.secs * 1000); sentQ = fogQ = wiped = gasSent = 0; alertT = apLag = shoutT = 0; shouts = [];
+    scene = createScene($('.stage'), g.players.map((p) => SIDE[p.c][0]), g.map, g.secs * 1000); layNo = sentQ = fogQ = wiped = gasSent = rpSent = 0; alertT = apLag = shoutT = 0; shouts = [];
     $('.news .txt').textContent = '';
     say([MAPS[g.map][0] + '，開戰！選一種難度，賺 AP 搶地'], true);
   }
@@ -386,14 +453,20 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function onGame(m) {
-    const now = Date.now(), prev = G;
+    const now = clock(), prev = G;
     if (END) closePod();
     G = m; END = null; busy = 0;
     const was = gas; gas = m.me.spray ? { st: m.me.spray, by: m.me.by, ph: m.me.ph, q: m.me.q } : null;
     if (gas && gas.q) { gasEnd = now + gas.q.left; gasHold = now + (gas.q.hold || 0); }
     if (gas && gas.st > 1) { m.me.ph = 'pick'; m.me.q = undefined; } // 強迫題只在中間顯示，底下的答題區維持待命
-    endT = now + m.left; wait = now + m.wait;
-    safeT = m.players.map((p) => now + p.safe);
+    const cut = rp; rp = m.over ? null : m.reap; froze = now;
+    if (rp) {
+      rpOpen = now + (rp.pre || 0); rpEnd = now + (rp.left || 0); rpHold = now + (rp.hold || 0); if (rp.st < 2) rpOpen = Infinity;
+      clearTimeout(rpT); if (rp.st === 2 && rp.pre) rpT = setTimeout(() => { if (rp) drawReap(clock()); }, rp.pre + 1); // 題目準時出現，計時才公平
+      if (!rp.pre) rpOpen = rpEnd - 10000;
+    }
+    endT = now + m.left; wait = now + m.wait; stunT = now + m.me.stun;
+    safeT = m.players.map((p) => now + p.safe); wallT = m.players.map((p) => now + p.wall);
     sys = { next: now + m.sys.next, bounty: now + m.sys.bleft, shock: now + m.sys.sleft };
     if (m.me.q) { qEnd = now + m.me.q.left; holdEnd = now + (m.me.q.hold || 0); }
     show('game');
@@ -409,7 +482,9 @@ document.addEventListener('DOMContentLoaded', () => {
       m.players.forEach((p, i) => { const was = prev.players[i].combo; if (p.combo > was && p.combo % 3 === 0) say([i, `達成 ${p.combo} 連擊！`], i === m.you); });
     }
     if (was && was.st > 1 && was.ph !== 'hold' && gas && gas.st > 1 && gas.ph === 'hold') { if (gas.q.ok) sfx('ok'); else { sfx('bad'); shake(); } }
-    paint(); paintGas();
+    if (rp && rp.st > 2 && !(cut && cut.st > 2)) { if (rp.win < 0) sfx('bad'); else { sfx('reap'); shake(); } }
+    paint(); paintGas(); paintReap();
+    if (cut && !rp) tick(); // 先播決戰警報，再播收割的戰報
     m.ev.forEach(onEvent);
     tick();
   }
@@ -428,13 +503,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     setTimeout(() => c.remove(), 1400);
   }
-  const sysEvent = (kind) => { const now = Date.now(), same = evT.kind === kind && now - evT.at < 900; evT = { kind, at: now }; return !same; }; // 同一次事件只播報一次
+  const sysEvent = (kind) => { const now = clock(), same = evT.kind === kind && now - evT.at < 900; evT = { kind, at: now }; return !same; }; // 同一次事件只播報一次
   // 戰報的內容是陣列，數字代表玩家，顯示時換成帶顏色的暱稱。
   function onEvent(v) {
     const p = v.p, me = p === G.you, hitMe = v.o === G.you && !me, mine = me || hitMe, it = ITEM[v.item] ? ITEM[v.item][0] : '';
     let t = null, hot = false;
-    if (v.o >= 0 && ['take', 'drop', 'hit', 'broke', 'block', 'bolt'].includes(v.e) || v.e === 'cross') fights.push(Date.now());
-    if (hitMe && ['take', 'drop', 'hit', 'broke', 'block'].includes(v.e)) { alertT = Date.now() + 2000; hot = true; }
+    if (v.o >= 0 && ['take', 'drop', 'hit', 'broke', 'block', 'bolt'].includes(v.e) || v.e === 'cross') fights.push(clock());
+    if (hitMe && ['take', 'drop', 'hit', 'broke', 'block'].includes(v.e)) { alertT = clock() + 2000; hot = true; }
     const boom = (text, color, big) => { board.hit(v.i, tint(p), big); if (mine) { pop(text, color, v.i); shake(); } };
     if (mine) { // 和自己有關的才出聲；系統事件和雷擊所有人都聽得到
       if (v.e === 'take' || v.e === 'up') sfx(v.o < 0 || v.e === 'up' ? 'stamp' : 'punch'); else if (v.e === 'hit' || v.e === 'block') sfx('punch');
@@ -467,15 +542,23 @@ document.addEventListener('DOMContentLoaded', () => {
       case 'sprayget': horn(); board.hit(v.i, '#B6F23C', true);
         if (me) { sfx('shield'); shout(-1, `剩 ${G.secs === 270 ? 2 : 3}${NB}分鐘，第一名獎勵`, '得到農藥', '按農藥，讓對手都先答題', ITEM.spray[3], true); }
         say(me ? ['你是第一名，得到一瓶農藥！'] : [p, '是第一名，得到一瓶農藥，小心！'], true, true); return;
+      case 'mine':
+        if (mine) { sfx('snap'); shake(); board.hit(v.i, '#FF7A1A', true); }
+        if (hitMe) { layT = clock() + 1800; paintMine(); shout(p, '踩到你的地雷', '咔嚓！', `攻擊被擋下，你得到 10${NB}金幣`, ITEM.mine[3], true, 1600); pop('+10 金幣！', '#FFE100', v.i); }
+        else if (me) { shouts = []; shoutT = 0; shout(v.o, '在這裡埋了地雷', '咔嚓！', `攻擊取消，凍結 2.5${NB}秒`, ITEM.mine[3], false, 2300); }
+        t = [p, '踩到了', v.o, '的地雷！']; break;
       case 'spray': sfx('spray'); shake();
         if (me) shout(-1, '你使用了', '農藥', '對手都要先答一題', ITEM.spray[3], true, 1500); else { shouts = []; shoutT = 0; shout(p, '對你使用', '農藥', '答完這題才能行動', ITEM.spray[3]); }
         say(me ? ['你噴了農藥，對手都要先答一題！'] : [p, '噴了農藥，先答完題目才能行動！'], true, true); return;
+      case 'scythe': sfx('scythe'); shouts = []; shoutT = 0; shout(-1, '對戰時間暫停', '搶奪鐮刀', '答對而且最快，收割所有對手', SCYTHE, false, 1900); return;
+      case 'reap': board.hit(v.i, tint(p), true); if (mine) pop(me ? '收割！+50' : '被收割！', me ? '#FFE100' : '#FF5A4D', v.i); if (sysEvent('reap')) say([p, '用鐮刀收割了對手！'], true, true); return;
+      case 'reapcoin': case 'reapap': if (mine) { const x = v.e === 'reapcoin' ? '20 金幣' : 'AP'; if (me) popAt(v.o, '搶到 ' + x, '#FFE100'); else pop('被搶走 ' + x, '#FF5A4D', v.i); } if (sysEvent('reap')) say([p, '用鐮刀收割了對手！'], true, true); return;
       case 'immune': if (!me) return; t = ['連擊獎勵被擋下，', v.o, '正在免疫']; popAt(v.o, '免疫中', '#fff'); break;
       case 'bounty': horn(); sysEvent('bounty'); t = ['懸賞開始！攻打', v.o, '的領地少花 1 AP']; pop(hitMe ? '你被懸賞了！' : '懸賞開始！', '#FF5A4D', v.i); board.hit(v.i, '#FF2E2E', true); say(t, true, true); return;
       case 'gold': board.hit(v.i, '#FFE100', true); if (!sysEvent('gold')) return; horn(); pop('黃金空投！', '#FFE100', v.i); say(['黃金空投！先搶到寶箱的人得 60 金幣和道具'], true, true); return;
       case 'goldbox': t = me ? ['搶到黃金寶箱：60 金幣和' + it + '！'] : [p, '搶到了黃金寶箱！']; if (me) pop('+60 金幣！', '#FFE100', v.i); break;
-      case 'shock': horn(); pop(hitMe ? '小心雷擊！' : '雷擊警告！', '#FFE100', v.i); if (hitMe) alertT = Date.now() + 3000; if (sysEvent('shock') || hitMe) say(['補給震盪！3 秒後雷擊', v.o, '的補給線'], true, true); return;
-      case 'bolt': boltT = Date.now() + 1200; sfx('bolt'); board.bolt(v.i); scene.flash(); shake();
+      case 'shock': horn(); pop(hitMe ? '小心雷擊！' : '雷擊警告！', '#FFE100', v.i); if (hitMe) alertT = clock() + 3000; if (sysEvent('shock') || hitMe) say(['補給震盪！3 秒後雷擊', v.o, '的補給線'], true, true); return;
+      case 'bolt': boltT = clock() + 1200; sfx('bolt'); board.bolt(v.i); scene.flash(); shake();
         pop(v.item === 'guard' ? '護盾擋下！' : '-1 HP', v.item === 'guard' ? '#8FE9FF' : '#FF7A1A', v.i);
         t = v.item === 'guard' ? [v.o, '的護盾擋下了雷擊！'] : v.item === 'lost' ? [v.o, '的領地被雷擊毀，變回中立！'] : [v.o, '的領地被雷擊中，強化少 1 級！']; hot = hitMe; break;
       case 'swap': t = me ? ['出題的人斷線了，換一題，不扣分'] : null; break;
@@ -483,17 +566,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (t) say(t, mine, hot);
   }
-  const horn = () => { if (!saidFinal || endT - Date.now() < 57000) sfx('horn'); }; // 剛響過決戰警報時不重複
+  const horn = () => { if (!saidFinal || endT - clock() < 57000) sfx('horn'); }; // 剛響過決戰警報時不重複
   function say(t, mine, hot) { // 和自己有關的消息優先，太多時丟掉別人的舊消息
     if (typeof t === 'string') t = [t];
     if (mine) news = news.filter((x) => x.mine);
     news.push({ t, mine, hot });
     if (news.length > 3) news.shift();
-    if (Date.now() - newsT > (hot ? 500 : 1100)) nextNews();
+    if (clock() - newsT > (hot ? 500 : 1100)) nextNews();
   }
   function nextNews() {
     const n = news.shift(), box = $('.news .txt'); if (!n || !G) return;
-    newsT = Date.now();
+    newsT = clock();
     const o = el('div', 'fd' + (n.hot ? ' hot' : '')), e = el('span', '', o);
     n.t.forEach((x) => { if (typeof x === 'number') { const b = el('b', '', e, x === G.you ? '你' : G.players[x].n); b.style.setProperty('--c', tint(x)); } else e.append(x); });
     box.prepend(o);
@@ -523,16 +606,19 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const reach = (i) => board.tiles[i].near.some((n) => G.tiles[n][0] === G.you && G.tiles[n][4]);
+  const walled = (p) => Math.ceil(Math.max(0, wallT[p] - (rp ? froze : clock())) / 1000); // 主堡被打破後還保護幾秒
   const locked = () => phone.matches && G.me.ph !== 'pick';
   // plan 說明目前選的格子能做什麼；格子狀態是 [擁有者, 強化, 護盾, 補給箱, 有補給]。
   function plan(i) {
     const [o, up, guard, box, linked] = G.tiles[i], b = board.tiles[i].base, near = reach(i), pass = board.tiles[i].pass, hp = b >= 0 ? G.players[b].hp : 0;
     const name = o < 0 ? box ? '補給箱' : pass ? '中立隘口' : '中立區' : own(o, b >= 0 ? '主堡' : '領地');
     const cheap = o >= 0 && o === G.sys.bounty ? 1 : 0, deal = cheap ? '懸賞中，少花 1 AP' : '';
-    if (o === G.you) return b >= 0 ? { v: '主堡', no: 1, t: name, tip: `耐久 ${hp}/3` } : up > 1 ? { v: '已滿級', no: 1, t: name, tip: '強化 2 級，已達上限' } : { v: '強化', cost: 1, t: name, tip: box > 1 ? '別讓對手搶走寶箱' : linked ? '對手攻擊要多花 1 AP' : '補給已斷，接回主堡才會得分' };
+    const wall = b >= 0 ? walled(b) : 0;
+    if (o === G.you) return b >= 0 ? { v: '主堡', no: 1, t: name, tip: wall ? `保護中，剩 ${wall}${NB}秒` : `耐久 ${hp}/3` } : up > 1 ? { v: '已滿級', no: 1, t: name, tip: '強化 2 級，已達上限' } : { v: '強化', cost: 1, t: name, tip: box > 1 ? '別讓對手搶走寶箱' : linked ? '對手攻擊要多花 1 AP' : '補給已斷，接回主堡才會得分' };
     if (!near && b >= 0) return { v: '太遠了', no: 1, t: name, tip: '要和有補給的領地相鄰' };
     if (!near) return { v: '空降佔領', drop: 1, t: name, tip: guard ? '有護盾，會擋下這次空降' : box > 1 ? '寶箱裡有 60 金幣和道具' : '不用相鄰，直接佔領' };
     if (o < 0) return { v: '擴張', cost: 1, t: name, tip: box > 1 ? '佔領後得到 60 金幣和道具' : box ? '佔領後隨機得到道具' : pass ? '必經之路，佔領後每 10 秒得分' : '佔領後每 10 秒得分' };
+    if (wall) return { v: '保護中', no: 1, t: name, tip: `${wall}${NB}秒後可攻打` };
     if (b >= 0) return { v: '攻打', cost: 3 - cheap, t: name, tip: guard ? '有護盾，會擋下一次攻打' : deal || `耐久 ${hp}/3，打破得 300 分` };
     return { v: '攻擊', cost: Math.max(1, 2 + up - (linked ? 0 : 1)) - cheap, t: name, tip: deal && !guard ? deal : guard ? '有護盾，會擋下一次攻擊' : linked ? up ? `強化 ${up} 級` : '沒有強化' : '補給已斷，少花 1 AP' };
   }
@@ -570,35 +656,35 @@ document.addEventListener('DOMContentLoaded', () => {
     T.forEach((t, i) => {
       if (!t.e) return;
       const [o, up, guard, box, linked] = G.tiles[i], sel = !lock && hit.includes(i);
-      const can = o !== G.you && reach(i);
+      const can = o !== G.you && reach(i) && !(t.base >= 0 && walled(t.base));
       const cls = 'tile' + (o >= 0 ? ' t-own' : '') + (can && !sel && !lock ? ' t-reach' : '') + (sel ? ' t-sel' : '') + (sel && i === target ? ' t-main' : '') + (t.base >= 0 || box ? ' t-busy' : '');
       if (t.e.className !== cls) t.e.className = cls;
       t.e.disabled = lock;
       const s = $('.sy', t.e), d = o < 0 ? '' : SIDE[G.players[o].c][1];
       if (s.getAttribute('d') !== d) s.setAttribute('d', d);
       t.e.setAttribute('aria-pressed', i === target);
-      t.e.setAttribute('aria-label', (o < 0 ? box ? boxName(box) : t.pass ? '中立隘口' : '中立區' : own(o, t.base >= 0 ? '主堡' : '領地')) + (up ? `，強化 ${up} 級` : '') + (guard ? '，有護盾' : '') + (o >= 0 && !linked ? '，補給中斷' : ''));
+      t.e.setAttribute('aria-label', (o < 0 ? box ? boxName(box) : t.pass ? '中立隘口' : '中立區' : own(o, t.base >= 0 ? '主堡' : '領地')) + (up ? `，強化 ${up} 級` : '') + (guard ? '，有護盾' : '') + (t.base >= 0 && walled(t.base) ? '，保護中' : '') + (o >= 0 && !linked ? '，補給中斷' : ''));
     });
     const foe = !lock && G.tiles[target][0] !== G.you, home = T[G.players[G.you].base], far = (j) => Math.hypot(T[j].x - home.x, T[j].y - home.y);
     const src = T[target].near.filter((j) => G.tiles[j][0] === G.you && G.tiles[j][4]).sort((a, b) => far(a) - far(b))[0];
     if (foe && src === undefined && T[target].base < 0) board.aim(G.players[G.you].base, target, 'drop', tint(G.you));
-    else if (foe && src !== undefined && G.tiles[target][0] >= 0) board.aim(src, target, 'hit', tint(G.you));
+    else if (foe && src !== undefined && G.tiles[target][0] >= 0 && !(T[target].base >= 0 && walled(T[target].base))) board.aim(src, target, 'hit', tint(G.you));
     else board.aim(-1);
     // 行動列
-    const pl = plan(target), dr = me.bag.drop || 0, poor = pl.drop ? !dr && me.coin < ITEM.drop[2] : (pl.cost || 0) > me.ap, act = $('.act'), sm = phone.matches || innerHeight < 521;
+    const cold = stunned(), pl = plan(target), dr = me.bag.drop || 0, poor = pl.drop ? !dr && me.coin < ITEM.drop[2] : (pl.cost || 0) > me.ap, act = $('.act'), sm = phone.matches || innerHeight < 521;
     const price = (id) => me.bag[id] ? '持有' + NB + me.bag[id] : ITEM[id][2] + NB + '金幣', rich = (id) => me.bag[id] || me.coin >= ITEM[id][2];
     setText($('.ap span'), '' + Math.max(0, me.ap - apLag)); setText($('.tgt b'), pl.t.trim()); setText($('.tgt span'), pl.tip);
     const bl = $('.blast'), sig = target + pl.v + pl.cost + pl.no;
-    if (sig !== board.sig && target === board.sigT) board.hold = Date.now() + 350; // 按鈕剛被別人的行動改掉時，先擋住連點
+    if (sig !== board.sig && target === board.sigT) board.hold = clock() + 350; // 按鈕剛被別人的行動改掉時，先擋住連點
     board.sig = sig; board.sigT = target;
     if (!act.firstChild) { el('b', '', act); el('small', '', act); el('b', '', bl); el('small', '', bl); }
     setText(act.firstChild, pl.v); setText(act.lastChild, pl.drop ? price('drop') : pl.cost === undefined ? '' : pl.cost ? pl.cost + NB + 'AP' : '免費');
-    act.className = 'act' + (pl.no || poor ? ' no' : pl.drop ? ' aim' : ''); act.disabled = !!pl.no;
-    bl.hidden = !boom.length; bl.className = 'blast' + (rich('cross') ? '' : ' no'); if (!boom.length) blast = false;
+    act.className = 'act' + (pl.no || poor || cold ? ' no' : pl.drop ? ' aim' : ''); act.disabled = !!pl.no || cold;
+    bl.disabled = cold; bl.hidden = !boom.length; bl.className = 'blast' + (rich('cross') ? '' : ' no'); if (!boom.length) blast = false;
     setText(bl.firstChild, sm ? '爆破' : '十字爆破'); setText(bl.lastChild, price('cross'));
     bl.setAttribute('aria-label', `十字爆破，${price('cross')}，會炸到 ${boom.length} 格`);
     // 題目
-    lvEl.forEach((b, i) => { b.disabled = me.ph !== 'pick'; b.classList.toggle('on', me.ph === 'pick' || i === me.lv); b.setAttribute('aria-pressed', me.ph !== 'pick' && i === me.lv); });
+    lvEl.forEach((b, i) => { b.disabled = me.ph !== 'pick' || cold; b.classList.toggle('on', me.ph === 'pick' || i === me.lv); b.setAttribute('aria-pressed', me.ph !== 'pick' && i === me.lv); });
     const qe = $('.q'), done = over, rest = me.ph === 'pick';
     $('.opts').hidden = !q || rest; qe.classList.toggle('hint', !q || rest);
     if (!q || rest) { delete qe.dataset.id; setText(qe, me.ph === 'make' ? me.alone ? '等對手連回來出題' : '對手正在出題' : done ? `上一題：${q.base} ${q.zh}` : '答對就能充能 AP'); } else {
@@ -611,20 +697,20 @@ document.addEventListener('DOMContentLoaded', () => {
         const right = done && i === q.ans, bad = done && i === q.pick && !right, c = cut.includes(i);
         b.className = 'opt press' + (right ? ' right' : bad ? ' wrong' : c ? ' cut' : done ? ' dim' : !ask && sentQ === q.id && sentI === i ? ' sent' : '');
         setText(b.firstChild, right ? '✓' : bad ? '✕' : 'ABCD'[i]); setText(b.lastChild, q.opts[i]); b.lang = 'en';
-        b.disabled = !ask || c || foggy();
+        b.disabled = !ask || c || foggy() || cold;
       });
     }
     if (foggy()) { if (fogQ !== q.id) { fogQ = q.id; drawFog(); } } else { const c = $('.opts canvas'); if (c) c.remove(); }
     // 戰術：金幣、自動護盾、刪去
     setText($('.coin .num'), '' + me.coin);
-    const cutOn = ask && !q.cut && !!rich('cut');
-    guardB.disabled = !me.spot || !rich('guard') || G.over; guardB.classList.toggle('own', !!me.bag.guard && !guardB.disabled);
+    const cutOn = ask && !q.cut && !!rich('cut') && !cold;
+    guardB.disabled = !me.spot || !rich('guard') || G.over || cold; guardB.classList.toggle('own', !!me.bag.guard && !guardB.disabled);
     setText($('small', guardB), me.spot ? price('guard') : '都護好了');
     cutB.hidden = phone.matches && !ask; cutB.disabled = !cutOn; cutB.classList.toggle('lit', cutOn);
     setText($('small', cutB), q && !rest && q.cut ? '已使用' : price('cut'));
     cutB.setAttribute('aria-label', `刪掉兩個錯誤選項，${price('cut')}`);
-    sprayB.hidden = !me.bag.spray; sprayB.disabled = G.over; $('.items').classList.toggle('has', !sprayB.hidden);
-    drawJam(Date.now());
+    sprayB.hidden = !me.bag.spray; sprayB.disabled = G.over || cold; $('.items').classList.toggle('has', !sprayB.hidden);
+    drawJam(clock()); paintMine(); board.mine(me.mine);
   }
 
   // 每秒依照局勢更新背景景色
@@ -637,7 +723,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function drawEvent(now, left) {
     const e = $('.evt'), who = G.sys.bounty, sm = innerWidth < 1100, sec = (t) => Math.max(0, Math.ceil((t - now) / 1000));
     let text, full = 45000, till = sys.next, kind = '';
-    if (now < sys.shock) { kind = 'shock'; till = sys.shock; full = 3000; text = (sm ? '雷擊 ' : '補給震盪，雷擊倒數 ') + sec(till); } else if (who >= 0 && now < sys.bounty) { kind = 'bounty'; till = sys.bounty; full = 20000; text = sm ? '懸賞 ' + sec(till) : `懸賞第一名，剩 ${sec(till)} 秒`; } else if (evT.kind === 'gold' && now - evT.at < 6000) { kind = 'gold'; till = evT.at + 6000; full = 6000; text = sm ? '空投' : '黃金空投，快搶寶箱'; } else if (sys.next >= endT - 5000) { kind = 'last'; till = endT; full = 20000; text = sm ? '衝刺 ' + sec(till) : `最後衝刺，剩 ${sec(till)} 秒`; } else { if (left <= 6e4) full = 20000; text = sm ? '事件 ' + sec(till) : `下一個事件，${sec(till)} 秒後`; }
+    if (rp) { kind = 'reap'; till = now + full; text = '搶奪鐮刀'; } else if (now < sys.shock) { kind = 'shock'; till = sys.shock; full = 3000; text = (sm ? '雷擊 ' : '補給震盪，雷擊倒數 ') + sec(till); } else if (who >= 0 && now < sys.bounty) { kind = 'bounty'; till = sys.bounty; full = 20000; text = sm ? '懸賞 ' + sec(till) : `懸賞第一名，剩 ${sec(till)} 秒`; } else if (evT.kind === 'gold' && now - evT.at < 6000) { kind = 'gold'; till = evT.at + 6000; full = 6000; text = sm ? '空投' : '黃金空投，快搶寶箱'; } else if (sys.next >= endT - 5000) { kind = 'last'; till = endT; full = 20000; text = sm ? '衝刺 ' + sec(till) : `最後衝刺，剩 ${sec(till)} 秒`; } else { if (left <= 6e4) full = 20000; text = sm ? '事件 ' + sec(till) : `下一個事件，${sec(till)} 秒後`; }
     const c = 'evt' + (kind ? ' ' + kind : ''); if (e.className !== c) e.className = c;
     setText(e.lastChild, text); e.firstChild.style.transform = `scaleX(${Math.min(1, Math.max(0, (till - now) / full))})`;
   }
@@ -654,7 +740,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const em = $('em', jamB); if (em.dataset.k !== me.jam) { em.dataset.k = me.jam; em.innerHTML = `<small>下一發</small>${sym(d[2])}<b>${d[0]}</b>`; $('svg path', jamB).setAttribute('d', sm ? d[2] : ITEM.jam[3]); }
     jamB.style.setProperty('--c', p ? tint(o) : '#fff');
     $('.cool', jamB).style.transform = `scaleX(${cool / 12000})`;
-    const off = !p || cool > 0 || (!k && me.coin < ITEM.jam[2]) || G.over || busy > now; if (jamB.disabled !== off) jamB.disabled = off;
+    const off = !p || cool > 0 || (!k && me.coin < ITEM.jam[2]) || G.over || busy > now || stunned(); if (jamB.disabled !== off) jamB.disabled = off;
     jamB.classList.toggle('own', k > 0 && !off); jamB.classList.toggle('immune', cool > 0);
     jamB.setAttribute('aria-label', !p ? '一鍵干擾，沒有對手' : `一鍵干擾，下一發${d[0]}，鎖定 ${p.n}` + (cool ? '，對方免疫中' : ''));
   }
@@ -663,16 +749,16 @@ document.addEventListener('DOMContentLoaded', () => {
   bl.onpointerenter = (e) => { if (e.pointerType === 'mouse') { blast = true; paint(); } };
   bl.onpointerleave = () => { if (blast) { blast = false; paint(); } };
   bl.onclick = () => {
-    if (busy > Date.now()) return;
+    if (busy > clock()) return;
     if (!G.me.bag.cross && G.me.coin < ITEM.cross[2]) { pop('金幣不足', '#FF5A4D', target); return; }
-    busy = Date.now() + 700; blast = false; send({ t: 'item', item: 'cross', i: target });
+    busy = clock() + 700; blast = false; send({ t: 'item', item: 'cross', i: target });
   };
   $('.act').onclick = () => {
     const p = plan(target);
-    if (p.no || busy > Date.now() || board.hold > Date.now()) return;
+    if (p.no || busy > clock() || board.hold > clock()) return;
     if ((p.cost || 0) > G.me.ap) { pop('AP 不足', '#FF5A4D', target); return; }
     if (p.drop && !G.me.bag.drop && G.me.coin < ITEM.drop[2]) { pop('金幣不足', '#FF5A4D', target); return; }
-    busy = Date.now() + 700;
+    busy = clock() + 700;
     if (p.drop) send({ t: 'item', item: 'drop', i: target }); else send({ t: 'act', i: target, o: G.tiles[target][0], c: p.cost });
   };
   /* 迷霧塗鴉 */
@@ -701,7 +787,7 @@ document.addEventListener('DOMContentLoaded', () => {
   /* 每 0.1 秒更新時間 */
   function tick() {
     if (screen !== 'game' || !G) return;
-    const now = Date.now(), left = Math.max(0, endT - now), pre = wait - now, s = Math.ceil(Math.min(left, G.secs * 1000) / 1000), fin = left <= 6e4 && left > 0, me = G.me, bar = $('.bar'), v = $('#veil');
+    const real = clock(), now = rp ? froze : real, left = Math.max(0, endT - now), pre = wait - now, s = Math.ceil(Math.min(left, G.secs * 1000) / 1000), fin = left <= 6e4 && left > 0 && !rp, me = G.me, bar = $('.bar'), v = $('#veil');
     setText($('.time'), Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'));
     $('#game').classList.toggle('final', fin);
     $('#game').classList.toggle('alert', now < alertT);
@@ -709,18 +795,23 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!G.over && sys.shock > now && sys.shock - now <= 1050 && zapT !== sys.shock && (G.sys.shock || []).length) { if (sys.shock - zapT > 2000) sfx('charge'); zapT = sys.shock; }
     if (!G.over && s !== lastSec) { if (lastSec && s <= 10 && s > 0) { if (s > 3) sfx('tick'); else sfx('rapid', s); } lastSec = s; }
     if (fin && !saidFinal) { saidFinal = true; if (left > 58000) sfx('final'); news = []; newsT = 0; say('決戰時刻！最後 1 分鐘，守住你的領地', true, true); shake(); }
-    if (news.length && now - newsT > (news[0].hot ? 500 : 1100)) nextNews();
-    drawEvent(now, left); drawJam(now); drawGas(now);
+    if (news.length && real - newsT > (news[0].hot ? 500 : 1100)) nextNews();
+    drawEvent(now, left); drawJam(now); drawGas(now); drawReap(real);
+    const ws = G.players.map((_, i) => G.over ? 0 : walled(i)), wk = ws.join(); // 主堡的保護倒數
+    if (board && wk !== wallK) { wallK = wk; ws.forEach((x, i) => board.wall(G.players[i].base, x)); paint(); }
+    paintMine();
+    const ice = stunT > now, il = Math.ceil(Math.max(0, stunT - now) / 1000);
+    if (ice !== stunOn) { stunOn = ice; paint(); paintGas(); }
     if (now - sceneT > 900) { sceneT = now; drawScene(now); }
     if (!G.over) countIn(pre); else $('#vs').hidden = true;
     // 開戰後就一路播到結束。對戰中每次更新都會重設 wait，所以不能只看它來決定要不要播。
     if (pre > 0) fighting = false; else if (!G.over) fighting = true;
     snd.music(fighting && !G.over ? 'battle' : '', leftSec);
-    const q = me.q, ql = Math.max(0, qEnd - now), hl = Math.ceil(Math.max(0, holdEnd - now) / 1000), ask = me.ph === 'ask';
-    bar.className = 'bar' + (ask ? ql <= 5000 ? ' hurry' : '' : me.ph === 'pick' || me.ph === 'make' ? ' pick' : me.ph === 'lock' ? '' : q.ok ? ' good' : ' bad');
+    const q = me.q, ql = Math.max(0, qEnd - Math.max(now, stunT)), hl = Math.ceil(Math.max(0, holdEnd - now) / 1000), ask = me.ph === 'ask';
+    bar.className = 'bar' + (ice && me.ph !== 'hold' ? ' bad' : ask ? ql <= 5000 ? ' hurry' : '' : me.ph === 'pick' || me.ph === 'make' ? ' pick' : me.ph === 'lock' ? '' : q.ok ? ' good' : ' bad');
     bar.style.setProperty('--c', LV[me.lv][3]);
     bar.firstChild.style.transform = `scaleX(${ask ? ql / q.limit : 0})`;
-    setText(bar.lastChild, ask ? foggy() ? phone.matches ? '快把塗鴉擦開' : '選項被塗鴉遮住了，快擦開' : (q.rush ? '時間被壓縮，' : '') + `剩 ${Math.ceil(ql / 1000)} 秒`
+    setText(bar.lastChild, ice && me.ph !== 'hold' ? `踩到地雷，凍結 ${il} 秒` : ask ? foggy() ? phone.matches ? '快把塗鴉擦開' : '選項被塗鴉遮住了，快擦開' : (q.rush ? '時間被壓縮，' : '') + `剩 ${Math.ceil(ql / 1000)} 秒`
       : me.ph === 'make' ? me.alone ? '等對手連回來出題' : '對手正在出題' : me.ph === 'lock' ? '正在核對答案'
       : me.ph === 'pick' ? hint(now)
         : q.ok ? `答對，+${LV[me.lv][1]} AP：${q.base} ${q.zh}` : `${q.pick === -2 ? '超時' : '答錯'}，凍結 ${hl} 秒：${q.base} ${q.zh}`);
@@ -734,7 +825,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function onEnd(m) {
     END = m;
     const first = screen === 'game' && G && G.over;
-    if (first) { $('#veil').hidden = false; setText($('#veil').firstChild, endT - Date.now() > 1500 ? '對戰結束' : '時間到'); }
+    if (first) { $('#veil').hidden = false; setText($('#veil').firstChild, endT - clock() > 1500 ? '對戰結束' : '時間到'); }
     const fin = () => { if (END !== m) return; paintEnd(m); G = null; show('end'); const me = m.rank.find((r) => r.p === m.you); sfx(me && me.rank === 1 ? 'win' : 'lose'); if (me && me.rank === 1) party($('.swin'), 44); setTimeout(() => { if (screen === 'end') snd.music('lobby'); }, 3000); };
     if (first) setTimeout(() => { if (END === m) podium(m, fin); }, 1600); else fin();
   }
@@ -804,7 +895,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (b.dataset.tab) tab(b.dataset.tab);
     if ('close' in b.dataset) b.closest('dialog').close();
   });
-  Object.values(ITEM).forEach((d) => { const r = el('div', '', $('#itemdl')); r.innerHTML = sym(d[3]); const dt = el('dt', '', r, d[0]); el('small', '', dt, d[2] ? d[2] + NB + '金幣' : '第一名獎勵'); el('dd', '', r, d[4]); });
+  Object.values(ITEM).forEach((d) => { const r = el('div', '', $('#itemdl')); r.innerHTML = sym(d[3]); const dt = el('dt', '', r, d[0]); el('small', '', dt, d[5] || (d[2] ? d[2] + NB + '金幣' : '第一名獎勵')); el('dd', '', r, d[4]); });
   Object.values(JAM).forEach((d) => { const r = el('div', '', $('#jamdl')); r.innerHTML = sym(d[2]); el('dt', '', r, d[0]); el('dd', '', r, d[3]); });
   LICS.forEach(([n, v, l, u, f]) => {
     const d = el('details', '', $('#lics')), s = el('summary', '', d, n); el('small', '', s, v + '，' + l);

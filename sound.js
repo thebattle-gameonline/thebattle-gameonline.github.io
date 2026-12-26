@@ -55,6 +55,21 @@ const KIT = {
     [[0, .3], [.36, .62]].forEach(([t, d]) => { k.hiss({ t, d, a: .02, hold: d * .7, v: .8, type: 'highpass', f: [2600, 3400], pan: [-.5, .5], trem: [27, .3] }); k.hiss({ t, d, a: .02, hold: d * .6, v: .45, type: 'bandpass', f: [5600, 4200], q: 1.2 }); });
     [622, 466].forEach((f, i) => { k.tone({ w: 'square', t: .4 + i * .24, f: [f, f * .97], d: .2, hold: .13, v: .34, lp: [2400] }); k.tone({ w: 'triangle', t: .4 + i * .24, f: [f / 2], d: .2, hold: .13, v: .5 }); });
   } },
+  scythe: { l: 'big', gap: 2, v: .95, mono: 1, go(k) { // 鐮刀出現：磨刀聲往上掃，接一記金屬長音和低鼓
+    k.hiss({ d: .5, a: .4, v: .75, type: 'bandpass', f: [1200, 7600], q: 2.2, pan: [-.8, .6] }); k.tone({ w: 'triangle', t: .46, f: [150, 38], d: .8, v: 1.1 });
+    [1244.5, 1864.7, 2637, 3951].forEach((f, i) => k.tone({ t: .46, f: [f, f * .995], d: 1.5 - i * .25, v: .3 - i * .055, trem: [7, .35] })); k.brass(155.56, .46, 1, .6, 1); k.brass(233.08, .46, 1, .4);
+  } },
+  snap: { l: 'big', gap: .4, v: 1, go(k) { // 踩到地雷：咔、嚓兩聲金屬咬合，再接悶響
+    [[0, 2400], [.085, 1500]].forEach(([t, f]) => { k.hiss({ t, d: .045, v: 1, type: 'bandpass', f: [f * 1.6, f], q: 1.4 }); k.tone({ w: 'square', t, f: [f, f * .55], d: .06, v: .42, lp: [6000] }); });
+    k.tone({ t: .085, f: [3140, 3100], d: .4, v: .16, trem: [38, .5] }); k.tone({ w: 'triangle', t: .09, f: [170, 40], d: .38, v: 1 }); k.hiss({ t: .1, d: .22, v: .5, type: 'lowpass', f: [2200, 300], grit: 1 });
+  } },
+  ready: { l: 'mid', gap: 1, v: .7, go(k) { // 可以埋地雷：兩聲短短的上揚
+    [659.3, 987.8].forEach((f, i) => k.tone({ w: 'triangle', t: i * .09, f: [f], d: .12, hold: .05, v: .55 }));
+  } },
+  reap: { l: 'big', gap: 1, v: 1, go(k) { // 收割：快速揮過，再落下
+    k.hiss({ d: .24, a: .16, v: 1, type: 'bandpass', f: [900, 6800], q: 1.5, pan: [.9, -.9] }); k.tone({ w: 'sawtooth', t: .2, f: [3600, 900], d: .12, v: .25 });
+    k.tone({ w: 'triangle', t: .22, f: [190, 40], d: .5, v: 1.1 }); k.hiss({ t: .22, d: .3, v: .6, type: 'lowpass', f: [2600, 300], grit: 1 }); [1568, 2093, 2637].forEach((f, i) => k.bell(f, .3 + i * .07, .6, .3));
+  } },
   rush: { l: 'mid', gap: .3, v: 1, go(k) { // 逼、逼、逼
     [[1396, .085], [1046, .07], [740, .055]].forEach(([f, d], i) => k.tone({ w: 'square', t: i * .1, f: [f, f * .94], d, hold: d * .6, v: .36, lp: [4200] }));
   } },

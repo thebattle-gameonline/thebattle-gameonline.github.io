@@ -2,6 +2,13 @@
 import { joinRoom, createUserIdentity, importUserIdentity, exportUserIdentity } from './vendor/nostr/index.mjs';
 
 const APP = 'the-battle-game-1';
+// clock 是遊戲用的時間：裝置在對戰中自動校時，倒數也不會跳。差超過 5 秒時（例如手機休眠後）才重新對準。
+let base = Date.now() - performance.now();
+export const clock = () => {
+  const d = Date.now() - performance.now() - base;
+  if (Math.abs(d) > 5000) base += d;
+  return Math.floor(base + performance.now());
+};
 let core = null, link = null, closing = Promise.resolve(), show = () => {}, saveKey = () => {};
 
 const loadCore = async () => {
@@ -20,7 +27,7 @@ const loadCore = async () => {
 // 每個事件都交給規則程式，再把結果送出去。
 const run = (name, ...a) => {
   if (!core) return;
-  const s = core[name](Date.now(), ...a);
+  const s = core[name](clock(), ...a);
   if (!s) return;
   const o = JSON.parse(s);
   for (const [to, m] of o.send || []) if (link) link.send(to, m);

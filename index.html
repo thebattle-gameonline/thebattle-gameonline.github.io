@@ -15,14 +15,15 @@
 
 <main id="lobby" class="lb" hidden>
   <div class="lart">
-    <svg viewBox="0 0 840 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <svg class="lbig" viewBox="-146 0 966 712" aria-hidden="true">
       <g class="ln" stroke-width="9" stroke-linejoin="round">
         <g class="sh"><path d="M144 22 274 97V247L144 322 14 247V97Z"/><path d="M414 22 544 97V247L414 322 284 247V97Z"/><path d="M684 22 814 97V247L684 322 554 247V97Z"/><path d="M9 402 139 477V627L9 702-121 627V477Z"/><path d="M279 402 409 477V627L279 702 149 627V477Z"/><path d="M549 402 679 477V627L549 702 419 627V477Z"/></g>
         <path fill="#4D8DFF" d="M130 8 260 83V233L130 308 0 233V83Z"/><path fill="#FF5FAE" d="M400 8 530 83V233L400 308 270 233V83Z"/><path fill="#19C37D" d="M670 8 800 83V233L670 308 540 233V83Z"/>
         <path fill="#B07CFF" d="M-5 388 125 463V613L-5 688-135 613V463Z"/><path fill="#FF7A1A" d="M265 388 395 463V613L265 688 135 613V463Z"/><path fill="#FBF6E9" d="M535 388 665 463V613L535 688 405 613V463Z"/>
       </g>
-      <g fill="#111"><path d="M130 62 182 156H78Z"/><path d="M400 58 452 110 400 162 348 110Z"/><path d="M670 56 685 92 723 95 694 120 703 158 670 137 637 158 646 120 617 95 655 92Z"/><circle cx="265" cy="592" r="46"/><path d="M494 548H576V630H494Z"/></g>
+      <g fill="#111"><path d="M130 62 182 156H78Z"/><path d="M400 58 452 110 400 162 348 110Z"/><path d="M670 56 685 92 723 95 694 120 703 158 670 137 637 158 646 120 617 95 655 92Z"/><path d="M-22 565H12V594H41V628H12V657H-22V628H-51V594H-22Z"/><circle cx="265" cy="611" r="45"/><path d="M494 570H576V652H494Z"/></g>
     </svg>
+    <svg class="lrow" viewBox="-8 0 1646 330" aria-hidden="true"><g class="ln" stroke-width="13" stroke-linejoin="round"><g transform="translate(0)"><path class="sh" d="M142 22 272 97V247L142 322 12 247V97Z"/><path fill="#4D8DFF" d="M130 8 260 83V233L130 308 0 233V83Z"/><path fill="#111" stroke="none" d="M130 150 176 232H84Z"/></g><g transform="translate(272)"><path class="sh" d="M142 22 272 97V247L142 322 12 247V97Z"/><path fill="#FF5FAE" d="M130 8 260 83V233L130 308 0 233V83Z"/><path fill="#111" stroke="none" d="M130 146 176 192 130 238 84 192Z"/></g><g transform="translate(544)"><path class="sh" d="M142 22 272 97V247L142 322 12 247V97Z"/><path fill="#19C37D" d="M130 8 260 83V233L130 308 0 233V83Z"/><path fill="#111" stroke="none" d="M130 142 143 175 178 178 151 200 160 235 130 216 100 235 109 200 82 178 117 175Z"/></g><g transform="translate(816)"><path class="sh" d="M142 22 272 97V247L142 322 12 247V97Z"/><path fill="#B07CFF" d="M130 8 260 83V233L130 308 0 233V83Z"/><path fill="#111" stroke="none" d="M115 148H145V177H174V207H145V236H115V207H86V177H115Z"/></g><g transform="translate(1088)"><path class="sh" d="M142 22 272 97V247L142 322 12 247V97Z"/><path fill="#FF7A1A" d="M130 8 260 83V233L130 308 0 233V83Z"/><path fill="#111" stroke="none" d="M86 192A44 44 0 1 0 174 192 44 44 0 1 0 86 192Z"/></g><g transform="translate(1360)"><path class="sh" d="M142 22 272 97V247L142 322 12 247V97Z"/><path fill="#FBF6E9" d="M130 8 260 83V233L130 308 0 233V83Z"/><path fill="#111" stroke="none" d="M89 151H171V233H89Z"/></g></g></svg>
     <h1 class="lword"><span class="w1">THE</span><span class="w2">BATTLE</span></h1>
   </div>
   <div class="lform">
@@ -97,7 +98,14 @@
     <div class="opts"></div>
   </section>
   <section class="items" aria-label="快捷戰術"><div class="coin"><span>金幣</span><span class="num"></span></div><button type="button" id="bguard" class="it press"></button><button type="button" id="bjam" class="it press"></button><button type="button" id="bspray" class="it press" aria-label="使用農藥，讓所有對手先回答一題進階題" hidden></button></section>
+  <div id="minep" role="group" aria-label="地雷通知" hidden><i class="mi"></i><b role="status"></b><button type="button" id="mineok" class="press">埋地雷</button><button type="button" id="mineno" class="press">不用</button></div>
   <div id="gas" role="dialog" aria-modal="true" aria-label="農藥的題目" hidden><div class="gbox" tabindex="-1"><header><b>農藥來襲</b><span class="gby"></span></header><div class="bar gbar"><i></i><span></span></div><p class="gq" lang="en"></p><div class="gopts"></div><p class="gtip">答對得 10&nbsp;金幣，答錯或超時凍結 3&nbsp;秒。</p></div></div>
+  <div id="reap" role="dialog" aria-modal="true" aria-label="搶奪鐮刀" hidden><div class="xbox" tabindex="-1">
+    <header><b>搶奪鐮刀</b><span>對戰暫停</span></header>
+    <div class="xin"><div class="xart"></div><b class="xnum num" aria-hidden="true"></b><p>大家同時搶答一題基礎題，<wbr>限時 10&nbsp;秒。</p><p>答對而且最快的人，<wbr>從每位對手收割一格領地。</p></div>
+    <div class="xask"><div class="bar xbar"><i></i><span></span></div><p class="gq xq" lang="en"></p><p class="xzh"></p><div class="gopts xopts"></div></div>
+    <ul class="xwho"></ul>
+  </div></div>
   <div id="vs" hidden aria-hidden="true"></div>
   <div class="veil" id="veil" role="status" hidden><strong></strong></div>
 </main>
@@ -150,7 +158,7 @@
         <tr><th>強化領地</th><td>1&nbsp;AP</td><td>對手要多花 1&nbsp;AP，最多 2&nbsp;級</td></tr>
         <tr><th>攻擊對手領地</th><td>2&nbsp;AP&nbsp;起</td><td>得 50&nbsp;分</td></tr>
         <tr><th>攻打主堡</th><td>3&nbsp;AP</td><td>攻打 3&nbsp;次打破，得 300&nbsp;分</td></tr></tbody></table>
-      <p>只能從連著自己主堡的領地出兵。主堡被打破會立刻修復，沒有人會被淘汰。</p>
+      <p>只能從連著自己主堡的領地出兵。主堡被打破會立刻修復到 3&nbsp;點耐久，位置、AP、金幣和分數都不變，沒有人會被淘汰。接下來 10&nbsp;秒是保護時間，誰都不能攻打這座主堡。</p>
       <h3>補給線</h3>
       <p>連著主堡的領地，每格每 10&nbsp;秒得 10&nbsp;分。被切斷的領地會畫上斜線和斷鏈圖示：不得分、不能出兵，對手攻擊也少花 1&nbsp;AP。接回主堡就會恢復。</p>
       <h3>地形</h3>
@@ -160,6 +168,7 @@
       <table><thead><tr><th>事件</th><th>內容</th></tr></thead><tbody>
         <tr><th class="nw">懸賞第一名</th><td>持續 20&nbsp;秒。第 1&nbsp;名的邊境變成紅色，攻打他的領地和主堡都少花 1&nbsp;AP，最低免費。</td></tr>
         <tr><th class="nw">黃金空投</th><td>出現 2&nbsp;到 3&nbsp;個黃金寶箱，先佔領的人得 60&nbsp;金幣和一個道具。沒人拿走的寶箱，下次空投時會換位置。</td></tr>
+        <tr><th class="nw">搶奪鐮刀</th><td>剩下 1&nbsp;分鐘時發生，每局一次。對戰暫停，倒數 3&nbsp;秒後，所有人搶答同一題基礎題。10&nbsp;秒到了一起揭曉，答對而且最快的人，從每位對手收割一格領地。對手只剩主堡時，改搶 20&nbsp;金幣；金幣不夠，就搶走全部 AP。護盾和強化都擋不住。沒有人答對，鐮刀就失效。</td></tr>
         <tr><th class="nw">補給震盪</th><td>剩下 90&nbsp;秒內才會發生。拉得太長的補給線會被標記，3&nbsp;秒後雷擊：有護盾就擋下，有強化就少 1&nbsp;級，都沒有就變回中立。</td></tr></tbody></table>
       <h3>看懂地圖</h3>
       <p>黃黑虛線是和對手交界的前線。有橫條的領地強化過，亮著的格數越多，越難攻下。白色內框代表有護盾。</p>
