@@ -49,7 +49,7 @@ const open = (code) => {
   const id = who;
   closing.then(() => {
     if (link !== l) return;
-    const room = l.room = joinRoom({ appId: APP, password: APP + ':' + code, identity: id, maxUsers: 8, relayConfig: { warnOnRelayFailure: false } }, code);
+    const room = l.room = joinRoom({ appId: APP, password: APP + ':' + code, identity: id, maxUsers: 12, relayConfig: { warnOnRelayFailure: false } }, code);
     l.act = room.makeAction('m');
     l.act.onMessage((m, { peerId }) => { if (link === l) run('recv', peerId, m); });
     room.onPeerJoin(({ peerId, userId }) => { l.tails.set(peerId, Promise.resolve()); if (link === l) run('join', peerId, userId); });
