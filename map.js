@@ -89,7 +89,7 @@ export function createMap(box, g, side, pick) {
   const sides = g.players.map((p) => { const c = side[p.c][0]; return { p, c, w1: null, w2: null, top: null, tex: null }; });
   for (const s of sides) { s.w1 = path('m-wall'); s.w1.style.fill = dark(s.c, .5); s.w2 = path('m-wall'); s.w2.style.fill = dark(s.c, .36); }
   for (const s of sides) { s.top = path('m-top'); s.top.style.fill = s.top.style.stroke = s.c; s.tex = path('m-tex'); s.tex.setAttribute('fill', `url(#tex${s.p.c})`); }
-  const shade = path('m-cut'), same = path('m-same'), rim = path('m-rim'), loose = path('m-loose'), front = path('m-front'), spark = path('m-spark'), want1 = path('m-want1'), want2 = path('m-want2');
+  const shade = path('m-cut'), same = path('m-same'), rim = path('m-rim'), loose = path('m-loose'), front = path('m-front'), spark = path('m-spark'), want1 = path('m-want1'), want2 = path('m-want2'), wardP = [1, 2, 3].map((n) => path('m-ward' + n));
   const walls = solid.filter((t) => !walks(t.land)).length;
   const deco = mk('g', {}, svg);
   tiles.forEach((t, i) => {
@@ -113,7 +113,7 @@ export function createMap(box, g, side, pick) {
   });
   const fx = mk('svg', { class: 'fx', viewBox: view, 'aria-hidden': 'true' }, box), aimG = mk('g', { class: 'aimg' }, fx), shockG = mk('g', { class: 'shockg' }, fx), wallG = mk('g', { class: 'wallg' }, fx), mineG = mk('g', { class: 'mineg' }, fx), guards = {};
 
-  let sig = '', aimSig = '', shockSig = '', T = g.tiles, pops = [];
+  let sig = '', aimSig = '', shockSig = '', wardSig = '', wards = [], T = g.tiles, pops = [];
   const lift = (i) => T[i][0] >= 0 ? UP : 0;
   const mapObj = {
     tiles, open: tiles.filter((_, i) => go(i)).length,
@@ -146,17 +146,18 @@ export function createMap(box, g, side, pick) {
       }
       tiles.forEach((t, i) => {
         if (!t.g) return;
-        const [o, up, guard, crate, linked] = T[i], hp = t.base >= 0 ? G.players[t.base].hp : 0, k = [o, up, guard, crate, linked, hp].join();
+        const [o, up, , crate, linked] = T[i], hp = t.base >= 0 ? G.players[t.base].hp : 0, k = [o, up, crate, linked, hp].join();
         if (t.k === k) return;
         t.k = k;
         t.g.setAttribute('transform', `translate(${t.x.toFixed(1)} ${(t.y - lift(i)).toFixed(1)})`);
         t.g.innerHTML = (t.plank || '')
-          + (guard ? `<polygon points="${inner(.8)}" fill="none" stroke="#111" stroke-width="15"/><polygon points="${inner(.8)}" fill="none" stroke="#fff" stroke-width="7"/><path d="M50 1 66 7V18Q66 29 50 35Q34 29 34 18V7Z" fill="#fff" stroke="#111" stroke-width="5"/><path d="M42 18 48 24 58 12" fill="none" stroke="#111" stroke-width="5"/>` : '')
+
           + (t.base >= 0 ? fort(side[G.players[t.base].c][1], t.base === G.you, hp) : '')
           + (crate ? crate > 1 ? GOLD : BOX : '')
           + (o >= 0 && !linked ? `<g transform="translate(${crate ? '66 14' : '32 40'}) scale(1.5)"><circle cx="12" cy="12" r="15" fill="#fff" stroke="#111" stroke-width="3"/><path d="${LINK}" transform="translate(3 3) scale(.75)" fill="none" stroke="#111" stroke-width="3.6"/></g>` : '')
           + (up ? pips(up + 1, 3, 14, 82) : '');
       });
+      mapObj.ward(wards);
       const z = (G.sys.shock || []).join();
       if (z !== shockSig) { // 即將被雷擊的格子
         shockSig = z;
@@ -164,15 +165,25 @@ export function createMap(box, g, side, pick) {
         for (const i of G.sys.shock || []) mk('g', { transform: `translate(${tiles[i].x} ${tiles[i].y - lift(i)})` }, shockG).innerHTML = `<g class="warn"><polygon points="${inner(.92)}" fill="none" stroke="#111" stroke-width="16"/><polygon points="${inner(.92)}" fill="none" stroke="#FFE100" stroke-width="8" stroke-dasharray="16 10"/><path d="${ZAP}" transform="translate(23 28) scale(2.3)" fill="#FFE100" stroke="#111" stroke-width="2.6" stroke-linejoin="round"/></g>`;
       }
     },
-    // 主堡剛被打破：外圍的保護罩和剩下的秒數；秒數是 0 時移除
-    wall(i, s) {
+    // 究級防護：沿著整片領土最外圍畫出金屬防護牆。list 是每位玩家的防護牆是否還在
+    ward(list) {
+      wards = list;
+      const k = list.some(Boolean) ? sig + list.join() : '';
+      if (k === wardSig) return;
+      wardSig = k; let d = '';
+      if (k) tiles.forEach((t, i) => { const o = T[i][0]; if (o >= 0 && list[o]) t.ring.forEach((j, n) => { if (!go(j) || T[j][0] !== o) d += edge(t, n, UP); }); });
+      wardP.forEach((e) => e.setAttribute('d', d));
+    },
+    // 主堡剛被打破的保護罩，或究級防護的倒數（ward）；秒數是 0 時移除
+    wall(i, s, ward) {
       let e = guards[i];
       if (!s) { if (e) { e.remove(); delete guards[i]; } return; }
       if (!e) {
         e = guards[i] = mk('g', { transform: `translate(${tiles[i].x} ${tiles[i].y - lift(i)})` }, wallG);
         e.innerHTML = `<polygon class="wallr" points="${inner(.95)}" stroke="#111" stroke-width="15"/><polygon class="wallr" points="${inner(.95)}" stroke="#8FE9FF" stroke-width="8"/><g transform="translate(50 108)"><rect x="-40" y="-15" width="80" height="31" fill="#8FE9FF" stroke="#111" stroke-width="5"/><text y="8.5" text-anchor="middle" fill="#111"></text></g>`;
       }
-      const t = e.querySelector('text'), small = tiles[i].e.offsetWidth < 66, v = small ? '' + s : '保護 ' + s; // 格子很小時只留大的秒數
+      const t = e.querySelector('text'), small = tiles[i].e.offsetWidth < 66, v = small ? '' + s : (ward ? '防護 ' : '保護 ') + s; // 格子很小時只留大的秒數
+      e.classList.toggle('ward', !!ward);
       e.classList.toggle('small', small);
       if (t.textContent !== v) t.textContent = v;
     },
@@ -183,7 +194,7 @@ export function createMap(box, g, side, pick) {
       mineG.dataset.k = k; mineG.innerHTML = '';
       if (i >= 0) mk('g', { transform: `translate(${tiles[i].x + 50} ${tiles[i].y - lift(i) + (T[i][1] ? 62 : 82)})` }, mineG).innerHTML = SAW;
     },
-    // 護盾就位：該格的護盾閃爍三次
+    // 究級防護啟動：主堡上的盾牌閃爍三次
     shield(i) {
       const t = tiles[i];
       if (!t || !t.g || calm.matches) return;

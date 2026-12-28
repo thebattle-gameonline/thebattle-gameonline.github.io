@@ -45,7 +45,7 @@ const LAND = [
   { // 環形空島：雲海、浮島、瀑布、熱氣球
     back(svg) {
       const b = mk('g', { class: 's-balloon' }, svg);
-      [[226, 150, 1, 0], [604, 96, .8, 1]].forEach(([x, y, k, c]) => { const g = mk('g', { transform: `translate(${x} ${y}) scale(${k})` }, b); mk('path', { class: 'bag' + c, d: 'M0-52Q46-52 46-10 46 18 12 44H-12Q-46 18-46-10-46-52 0-52Z' }, g); mk('path', { class: 'rib', d: 'M0-52Q-22-10-8 44M0-52Q22-10 8 44M-10 44-8 58M10 44 8 58' }, g); mk('path', { class: 'bag1', d: 'M-10 58H10V72H-10Z' }, g); });
+      [[226, 150, 1, 0], [604, 96, .8, 1]].forEach(([x, y, k, c]) => { const g = mk('g', {}, mk('g', { transform: `translate(${x} ${y}) scale(${k})` }, b)); mk('path', { class: 'bag' + c, d: 'M0-52Q46-52 46-10 46 18 12 44H-12Q-46 18-46-10-46-52 0-52Z' }, g); mk('path', { class: 'rib', d: 'M0-52Q-22-10-8 44M0-52Q22-10 8 44M-10 44-8 58M10 44 8 58' }, g); mk('path', { class: 'bag1', d: 'M-10 58H10V72H-10Z' }, g); });
       mk('path', { class: 's-far', d: isle(400, 236, 74, 96) + isle(262, 322, 46, 62) + isle(560, 330, 52, 70) }, svg);
       const f = mk('g', { class: 's-fall' }, svg);
       mk('path', { d: 'M176 334V452H196V336ZM632 298V440H650V300Z' }, f);
@@ -121,9 +121,10 @@ export function createScene(box, colors, kind = 0, total = 36e4) {
   }
 
   const rain = mk('g', { class: 's-rain' }, svg);
-  for (let i = 0; i < 44; i++) mk('path', { d: `M${(i * 97) % 860} ${(i * 53) % 600 - 40}l-12 34` }, rain);
+  for (const m of [0, 1]) { let d = ''; for (let i = 0; i < 44; i++) if ((i % 3 === 2) === !!m) d += `M${(i * 97) % 860} ${(i * 53) % 600 - 40}l-12 34`; mk('path', { d }, rain); } // 同速度的雨滴合成一條線，手機才不會卡
   const storm = mk('g', { class: 's-storm' }, svg);
   [[-30, 0, 2], [220, -22, 2.3], [540, -6, 2.1]].forEach(([x, y, k]) => mk('path', { d: CLOUD, transform: `translate(${x} ${y}) scale(${k})` }, storm));
+  mk('rect', { class: 's-dim', width: 800, height: 600 }, svg);
   const flash = mk('rect', { class: 's-flash', width: 800, height: 600 }, svg);
 
   let sig = '', flagSig = '';

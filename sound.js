@@ -63,7 +63,18 @@ const KIT = {
     [[0, 2400], [.085, 1500]].forEach(([t, f]) => { k.hiss({ t, d: .045, v: 1, type: 'bandpass', f: [f * 1.6, f], q: 1.4 }); k.tone({ w: 'square', t, f: [f, f * .55], d: .06, v: .42, lp: [6000] }); });
     k.tone({ t: .085, f: [3140, 3100], d: .4, v: .16, trem: [38, .5] }); k.tone({ w: 'triangle', t: .09, f: [170, 40], d: .38, v: 1 }); k.hiss({ t: .1, d: .22, v: .5, type: 'lowpass', f: [2200, 300], grit: 1 });
   } },
-  ready: { l: 'mid', gap: 1, v: .7, go(k) { // 可以埋地雷：兩聲短短的上揚
+  ward: { l: 'big', gap: .4, v: 1, go(k) { // 究級防護：鐵門落下，兩記金屬撞擊，再留下長長的餘音
+    k.hiss({ d: .16, a: .12, v: .5, type: 'bandpass', f: [900, 5200], q: 2 });
+    [[.14, 1], [.3, .7]].forEach(([t, g]) => {
+      k.hiss({ t, d: .03, v: .9 * g, type: 'highpass', f: [3600] }); k.tone({ w: 'triangle', t, f: [190, 62], d: .22, v: .9 * g });
+      [523, 1417, 2093, 2837, 4310].forEach((f, i) => k.tone({ w: i ? 'sine' : 'square', t, f: [f, f * .996], d: (1.15 - i * .16) * g, v: [.12, .34, .3, .22, .12][i] * g, trem: [9 + i * 4, .3] }));
+    });
+  } },
+  trade: { l: 'big', gap: .6, v: 1, go(k) { // 領土互換：兩道風聲左右交錯，再一起落地
+    [[-.9, .9], [.9, -.9]].forEach((p, i) => { k.hiss({ t: i * .07, d: .42, a: .2, v: .8, type: 'bandpass', f: i ? [4200, 700] : [700, 4200], q: 1.5, pan: p }); k.tone({ w: 'triangle', t: i * .07, f: i ? [880, 330] : [330, 880], a: .12, d: .4, v: .4, pan: p }); });
+    stamp(k, .44); [784, 1174.7].forEach((f, i) => k.bell(f, .5 + i * .08, .5, .4));
+  } },
+  ready: { l: 'mid', gap: 1, v: .7, go(k) { // 可以埋地雷或互換領土：兩聲短短的上揚
     [659.3, 987.8].forEach((f, i) => k.tone({ w: 'triangle', t: i * .09, f: [f], d: .12, hold: .05, v: .55 }));
   } },
   reap: { l: 'big', gap: 1, v: 1, go(k) { // 收割：快速揮過，再落下
