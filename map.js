@@ -35,14 +35,20 @@ const fort = (d, me, hp) => '<path d="M50 52V4" stroke="#111" stroke-width="7"/>
   + '<path d="M20 86V44H32V53H43V44H57V53H68V44H80V86Z" fill="#111" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/>'
   + (me ? '<text x="50" y="78" text-anchor="middle" font-size="22" font-weight="900" fill="#FFE100">你</text>' : '<path d="M42 86V73Q42 65 50 65T58 73V86Z" fill="#fff"/>') + pips(hp, 3, 17, 93);
 
+// 橫斷山脈的山地：專屬的藍灰色底加雪山圖示。被佔領後縮小一圈，露出外圍的陣營顏色。
+const RANGE = '<path d="M12 80 38 28 53 54 63 40 88 80Z" fill="#9DB4D6" stroke="#111" stroke-width="6" stroke-linejoin="round"/><path d="M38 28 26 52 35 49 42 56 50 49Z" fill="#fff" stroke="#111" stroke-width="3.5" stroke-linejoin="round"/>';
+const peakArt = (own, small) => `<polygon points="${inner(own ? .74 : .92)}" fill="#33456B" stroke="#111" stroke-width="4"/><g transform="${small ? 'translate(27 6) scale(.46)' : own ? 'translate(13 9) scale(.74)' : 'translate(4 2) scale(.92)'}">${RANGE}</g>`;
+// 金幣王國地上的金幣，中間是數量
+const coinArt = (n, low) => `<g transform="translate(50 ${low ? 48 : 56})"><circle cx="5" cy="6" r="27" fill="#111"/><circle r="27" fill="#FFC21A" stroke="#111" stroke-width="5"/><circle r="20" fill="none" stroke="#111" stroke-width="2.5" stroke-dasharray="4 4"/><text y="9.5" text-anchor="middle" font-size="27" font-weight="900" fill="#111">${n}</text></g>`;
+
 const walks = (c) => c !== undefined && !' ox'.includes(c);
 // 房間裡的地圖預覽。land 和對戰用的地形字串相同，cols 是各座位的顏色。
-export const mini = (land, rad, cols) => {
-  const c = []; let n = 0;
+export const mini = (land, cols) => {
+  const c = [], rad = { 7: 1, 19: 2, 37: 3, 61: 4 }[land.length]; let n = 0;
   for (let r = -rad; r <= rad; r++) for (let q = -rad; q <= rad; q++) if (Math.abs(q + r) <= rad) { const k = land[n++]; if (k !== ' ') c.push([k, 100 * (q + r / 2 + rad), 86.6 * (r + rad)]); }
   const lo = (i) => Math.min(...c.map((t) => t[i])), hi = (i) => Math.max(...c.map((t) => t[i])), x = lo(1) - 14, y = lo(2) - 14, pts = ([, a, b], dy = 0) => V.map(([m, o]) => (a + m).toFixed(0) + ',' + (b + o + dy).toFixed(0)).join(' ');
   return `<svg class="mini" viewBox="${x} ${y} ${hi(1) + 114 - x} ${hi(2) + 152 - y}" aria-hidden="true"><g fill="#111" stroke="#111" stroke-width="14" stroke-linejoin="round">${c.map((t) => `<polygon points="${pts(t, 20)}"/><polygon points="${pts(t)}"/>`).join('')}</g>`
-    + c.map((t) => `<polygon points="${pts(t)}" fill="${t[0] === 'o' ? '#2C8FB0' : t[0] === 'x' ? '#6B4B38' : t[0] === '=' ? '#FFB24A' : t[0] === '.' ? '#F4F1E6' : cols[t[0] - 1] || '#B9BEC6'}" stroke="#111" stroke-width="7"/>` + (t[0] === '=' ? `<path d="M${t[1] + 24} ${t[2] + 40}H${t[1] + 76}M${t[1] + 24} ${t[2] + 58}H${t[1] + 76}M${t[1] + 24} ${t[2] + 76}H${t[1] + 76}" stroke="#111" stroke-width="7"/>` : t[0] > '0' && t[0] < '7' ? `<path d="M${t[1] + 28} ${t[2] + 80}V${t[2] + 36}H${t[1] + 40}V${t[2] + 48}H${t[1] + 60}V${t[2] + 36}H${t[1] + 72}V${t[2] + 80}Z" fill="#111"/>` : '')).join('') + '</svg>';
+    + c.map((t) => `<polygon points="${pts(t)}" fill="${t[0] === 'o' ? '#2C8FB0' : t[0] === 'x' ? '#6B4B38' : t[0] === '=' ? '#FFB24A' : t[0] === '^' ? '#4A5F8C' : t[0] === '.' ? '#F4F1E6' : cols[t[0] - 1] || '#B9BEC6'}" stroke="#111" stroke-width="7"/>` + (t[0] === '=' ? `<path d="M${t[1] + 24} ${t[2] + 40}H${t[1] + 76}M${t[1] + 24} ${t[2] + 58}H${t[1] + 76}M${t[1] + 24} ${t[2] + 76}H${t[1] + 76}" stroke="#111" stroke-width="7"/>` : t[0] === '^' ? `<path d="M${t[1] + 16} ${t[2] + 82}L${t[1] + 41} ${t[2] + 30} ${t[1] + 54} ${t[2] + 54} ${t[1] + 64} ${t[2] + 42} ${t[1] + 86} ${t[2] + 82}Z" fill="#fff" stroke="#111" stroke-width="6" stroke-linejoin="round"/>` : t[0] > '0' && t[0] < '7' ? `<path d="M${t[1] + 28} ${t[2] + 80}V${t[2] + 36}H${t[1] + 40}V${t[2] + 48}H${t[1] + 60}V${t[2] + 36}H${t[1] + 72}V${t[2] + 80}Z" fill="#111"/>` : '')).join('') + '</svg>';
 };
 
 // 鋸齒圓盤：十個尖齒
@@ -56,7 +62,7 @@ export function createMap(box, g, side, pick) {
   const go = (i) => tiles[i] && walks(tiles[i].land);
   tiles.forEach((t, i) => {
     t.ring = RING.map(([a, b]) => { const j = at[(t.q + a) + ',' + (t.r + b)]; return j === undefined ? -1 : j; });
-    t.near = go(i) ? t.ring.filter(go) : [];
+    t.near = go(i) ? t.ring.filter(go) : []; t.peak = t.land === '^';
   });
 
   box.textContent = '';
@@ -146,15 +152,14 @@ export function createMap(box, g, side, pick) {
       }
       tiles.forEach((t, i) => {
         if (!t.g) return;
-        const [o, up, , crate, linked] = T[i], hp = t.base >= 0 ? G.players[t.base].hp : 0, k = [o, up, crate, linked, hp].join();
+        const [o, up, , crate, linked, coin] = T[i], hp = t.base >= 0 ? G.players[t.base].hp : 0, k = [o, up, crate, linked, hp, coin || 0].join();
         if (t.k === k) return;
         t.k = k;
         t.g.setAttribute('transform', `translate(${t.x.toFixed(1)} ${(t.y - lift(i)).toFixed(1)})`);
-        t.g.innerHTML = (t.plank || '')
-
+        t.g.innerHTML = (t.plank || '') + (t.peak ? peakArt(o >= 0, crate) : '')
           + (t.base >= 0 ? fort(side[G.players[t.base].c][1], t.base === G.you, hp) : '')
-          + (crate ? crate > 1 ? GOLD : BOX : '')
-          + (o >= 0 && !linked ? `<g transform="translate(${crate ? '66 14' : '32 40'}) scale(1.5)"><circle cx="12" cy="12" r="15" fill="#fff" stroke="#111" stroke-width="3"/><path d="${LINK}" transform="translate(3 3) scale(.75)" fill="none" stroke="#111" stroke-width="3.6"/></g>` : '')
+          + (crate ? crate > 1 ? GOLD : BOX : '') + (coin ? coinArt(coin, up) : '')
+          + (o >= 0 && !linked ? `<g transform="translate(${crate || coin || t.peak ? '66 14' : '32 40'}) scale(1.5)"><circle cx="12" cy="12" r="15" fill="#fff" stroke="#111" stroke-width="3"/><path d="${LINK}" transform="translate(3 3) scale(.75)" fill="none" stroke="#111" stroke-width="3.6"/></g>` : '')
           + (up ? pips(up + 1, 3, 14, 82) : '');
       });
       mapObj.ward(wards);
