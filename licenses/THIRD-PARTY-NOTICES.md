@@ -1,6 +1,6 @@
 # 第三方元件總表
 
-THE BATTLE 網頁互連版 1.10.0，更新日期 2026-12-29。
+THE BATTLE 網頁互連版 1.11.0，更新日期 2026-12-30。
 
 本軟體使用的第三方元件均依各自的授權條款使用及標示，授權全文在同一個資料夾，也可以在遊戲的「說明」→「版權與授權」檢視。
 
@@ -11,7 +11,7 @@ THE BATTLE 網頁互連版 1.10.0，更新日期 2026-12-29。
 | noble-secp256k1 | 3.2.0 | 公共配對網路的簽章 | MIT | Paul Miller | https://github.com/paulmillr/noble-secp256k1 | 內容沒有修改，檔名改為 secp256k1.mjs | 隨網頁載入 | noble-secp256k1-MIT.txt |
 | Space Grotesk | 2026-12-26 取得 | 標題字型 | OFL-1.1 | The Space Grotesk Project Authors | https://github.com/floriankarsten/space-grotesk | 只保留用到的字，由 Google Fonts 產生 | 隨附字型檔 | SpaceGrotesk-OFL-1.1.txt |
 | JetBrains Mono | 2026-12-26 取得 | 數字字型 | OFL-1.1 | The JetBrains Mono Project Authors | https://github.com/JetBrains/JetBrainsMono | 只保留用到的字，由 Google Fonts 產生 | 隨附字型檔 | JetBrainsMono-OFL-1.1.txt |
-| Noto Sans TC | 2026-12-26 取得 | 中文與題目字型 | OFL-1.1 | Adobe | https://github.com/notofonts/noto-cjk | 只保留用到的字，由 Google Fonts 產生 | 隨附字型檔 | NotoSansTC-OFL-1.1.txt |
+| Noto Sans TC | 2026-12-30 取得 | 中文與題目字型、導覽文件 | OFL-1.1 | Adobe | https://github.com/notofonts/noto-cjk | 只保留用到的字，由 Google Fonts 產生 | 隨附字型檔 | NotoSansTC-OFL-1.1.txt |
 
 ## 系統元件與外部服務，未隨附
 
