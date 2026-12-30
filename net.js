@@ -74,11 +74,12 @@ const identify = async (key) => {
 
 export const net = {
   version: '',
+  ids: ['', '', ''], // 每種難度的題目識別碼，照題號接在一起，每題 5 個字
   async start(onMessage, onKey) {
     show = onMessage; saveKey = onKey;
     const [c, b] = await loadCore();
     if (!b.ok) throw new Error(b.bad.join('\n'));
-    core = c; this.version = c.version;
+    core = c; this.version = c.version; this.ids = b.ids;
     setInterval(() => run('tick'), 50);
     document.addEventListener('visibilitychange', () => run('tick'));
   },

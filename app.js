@@ -38,6 +38,11 @@ const ITEM = {
 };
 ITEM.mine = ['地雷', '地雷', 0, 'M2 12A10 9.5 0 0 1 22 12L19.5 16 17 11.5 14.5 16 12 11.5 9.5 16 7 11.5 4.5 16ZM3 18.5Q12 25 21 18.5', '金幣達到標準時，地圖下方就會出現「設置地雷？」，按「是」就埋好。4\u00a0分\u00a030\u00a0秒的局要 50\u00a0金幣，6\u00a0分鐘的局要 60\u00a0金幣。系統會把地雷藏在你最容易被攻擊的邊境，只有你看得到鋸齒圖示。對手攻擊那一格時，攻擊會取消，AP\u00a0照扣，並且凍結 2.5\u00a0秒，你得到 10\u00a0金幣。一次只能埋一個，格子被別的方式奪走時，地雷也會消失。', '50\u00a0或 60\u00a0金幣'];
 ITEM.trade = ['領土互換', '互換', 120, 'M3 8H18M13 3 18 8 13 13M21 16H6M11 11 6 16 11 21', '金幣達到 120\u00a0時，地圖下方就會出現「領土互換？」，按「是」再選一位對手，雙方的領地和主堡位置立刻對調，陣營和顏色不變。強化、主堡耐久和埋好的地雷跟著領土走；總分、AP、金幣和道具都維持不變。'];
+const STAR = 'M12 1 15 8.6 23 9 16.8 14.2 19 22.3 12 17.8 5 22.3 7.2 14.2 1 9 9 8.6Z';
+const QUEST = [ // 秘密密令，順序和規則程式的種類相同：完整說明、地圖上方的簡短說明
+  null, ['連續答對 3\u00a0題<wbr>進階題', '連續答對進階題'], ['打開 5\u00a0個問號箱，<wbr>黃金寶箱也算', '打開問號箱或黃金寶箱'], ['使用 2\u00a0次一鍵干擾，<wbr>迷霧或壓縮都算', '使用一鍵干擾'],
+  ['累積得到 250\u00a0金幣，<wbr>花掉的也算', '累積得到金幣'], ['攻打任何一位對手的<wbr>主堡 1\u00a0次', '攻打對手的主堡'], ['開戰 10\u00a0秒後，<wbr>連續 20\u00a0秒保持第一名', '連續保持第一名']
+];
 const JAM = { // 一鍵干擾的兩種效果
   fog: ['迷霧塗鴉', '迷霧', 'M8 9H16V22H8ZM10 9V5H14V9M17 4H18M20 2H21M20 6H21', '遮住選項，要用手指或滑鼠擦開才能作答。'],
   rush: ['時間壓縮', '壓縮', 'M5 2H19M5 22H19M6 2Q6 9 12 12Q18 9 18 2M6 22Q6 15 12 12Q18 15 18 22', '下一題限時減半，最少保留 7\u00a0秒。']
@@ -76,6 +81,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let alertT = 0, apLag = 0, lockT = 0;
   let rp = null, froze = 0, rpOpen = 0, rpEnd = 0, rpHold = 0, rpSent = 0, rpPick = -1, rpMs = 0, rpT = 0, rpNum = 0; // 搶奪鐮刀：froze 是對戰停住的時間，rpOpen 是題目出現的時間
   let stunT = 0, stunOn = false, wardT = [], swapOn = false; // 踩到地雷凍結到什麼時候；究級防護到什麼時候；是不是正在選互換的對手
+  let leadAt = 0, lastH = ''; // 密令：從什麼時候開始是第一名；最近記下的題目
   let gas = null, gasEnd = 0, gasHold = 0, gasSent = 0, gasPick = -1; // 農藥的強迫題
   let tour = false, hush = false; // 正在看動畫導覽：畫面用準備好的資料，不送出操作，音樂維持大廳的
   try { sess = JSON.parse(store.get(sessionStorage, 'seat')); } catch { /* 沒有保存的座位 */ }
@@ -128,7 +134,7 @@ document.addEventListener('DOMContentLoaded', () => {
     left() { setSess(null); veil(); R = G = END = null; show('lobby'); lobbyBack(); },
     err(m) { veil(); const e = $('.err', form || $('#fjoin')) || $('.err'); e.textContent = m.m; e.hidden = false; if (e.getBoundingClientRect().bottom > innerHeight) toast(m.m); },
     no(m) { busy = 0; sentQ = gasSent = rpSent = 0; toast(m.m); if (G) paint(); },
-    room(m) { R = m; if (m.seen) store.set(localStorage, 'seen', JSON.stringify({ v: net.version, q: m.seen })); if (!END || screen !== 'game') G = null; if (!END) show('room'); announce(); if (screen === 'room') paintRoom(); }, // 頒獎時還在對戰畫面，等切到結算才清掉
+    room(m) { R = m; if (!END || screen !== 'game') G = null; if (!END) show('room'); announce(); if (screen === 'room') paintRoom(); }, // 頒獎時還在對戰畫面，等切到結算才清掉
     game: onGame,
     end: onEnd
   };
@@ -182,22 +188,36 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   code.value = decodeURIComponent(location.hash.slice(1)); // 從邀請網址帶入房號
   code.oninput();
-  // 這個瀏覽器最近看過的題目編號；開新房間時帶進去，才不會每次都從同樣的題目開始。題庫改版後編號會變，所以連版本一起記。
-  const seenQ = () => { try { const s = JSON.parse(store.get(localStorage, 'seen')); return s.v === net.version ? s.q : undefined; } catch { return undefined; } };
+  // 這個瀏覽器做過的題目：每種難度一串識別碼，最近的在最後面。識別碼由題目內容算出，題庫更新後，只有改過的題目會重新算成沒做過。
+  const IDS = 5, cutIds = (s) => s.match(/.{5}/g) || [];
+  const seenIds = () => {
+    let s = null; try { s = JSON.parse(store.get(localStorage, 'seen')); } catch { /* 沒有紀錄 */ }
+    if (s && s.v === 2 && Array.isArray(s.q)) return [0, 1, 2].map((i) => typeof s.q[i] === 'string' ? s.q[i] : '');
+    if (s && s.v === '1.10.0' && Array.isArray(s.q)) return [0, 1, 2].map((i) => (s.q[i] || []).map((n) => net.ids[i].substr(n * IDS, IDS)).join('')); // 1.10.0 記的是題號，換成識別碼
+    return ['', '', ''];
+  };
+  // 建立或加入房間時帶進去的題號
+  const seenQ = () => seenIds().map((s, i) => { const at = new Map(cutIds(net.ids[i]).map((h, n) => [h, n])); return cutIds(s).map((h) => at.get(h)).filter((n) => n !== undefined); });
+  function remember(lv, h) { // 看到題目就記下來，中途離開也不會漏
+    if (!h || h === lastH || tour) return;
+    lastH = h;
+    const q = seenIds(); q[lv] = cutIds(q[lv]).filter((x) => x !== h).join('') + h;
+    store.set(localStorage, 'seen', JSON.stringify({ v: 2, q }));
+  }
   function submit(f, m) {
     form = f;
     document.querySelectorAll('.err').forEach((e) => { e.hidden = true; });
     m.nick = nick.value.trim();
     if (!m.nick) { on.err({ m: '請先輸入暱稱' }); nick.focus(); return; }
     store.set(localStorage, 'nick', m.nick);
-    if (ready) net.enter(m); else { pending = m; veil('載入中', '第一次開啟要下載遊戲程式。', '取消'); }
+    if (ready) net.enter({ ...m, seen: seenQ() }); else { pending = m; veil('載入中', '第一次開啟要下載遊戲程式。', '取消'); }
   }
   $('#fjoin').onsubmit = (e) => { e.preventDefault(); if (code.value.length === 4) submit(e.target, { t: 'join', code: code.value }); };
   let pub = store.get(localStorage, 'pub') !== '0';
   const showPub = () => { $('#pub').setAttribute('aria-pressed', pub); $('#priv').setAttribute('aria-pressed', !pub); setText($('#pubtip'), pub ? '大廳的人都看得到房號和你的暱稱，加入要你同意。' : '不會列在大廳，知道房號的人可以直接加入。'); };
   for (const [id, v] of [['#pub', true], ['#priv', false]]) $(id).onclick = () => { pub = v; store.set(localStorage, 'pub', v ? null : '0'); showPub(); };
   showPub();
-  $('#fnew').onsubmit = (e) => { e.preventDefault(); submit(e.target, { t: 'create', cap, v: pub, seen: seenQ() }); };
+  $('#fnew').onsubmit = (e) => { e.preventDefault(); submit(e.target, { t: 'create', cap, v: pub }); };
   function paintRooms(l, done) {
     const box = $('#rooms'), top = box.scrollTop; box.textContent = '';
     setText($('#openn'), l.length ? l.length + NB + '間' : '');
@@ -451,6 +471,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const d = el('div', '', o), a = el('p', '', d); if (who >= 0) el('b', '', a, G.players[who].n).style.setProperty('--c', tint(who));
     if (top) el('span', '', a, top); el('strong', '', a, big); el('p', '', d, tip);
     setTimeout(() => o.remove(), 2500);
+    return o;
   }
   const basesOf = (g) => g.players.map((p) => p.base + '-' + p.c).join();
   // 建立地圖和跟著陣營顏色的部分；領土互換後也要重建
@@ -495,14 +516,51 @@ document.addEventListener('DOMContentLoaded', () => {
     if (at < 700) sfx('vs');
     if (at < 600) setTimeout(() => { if (screen === 'game') shake(); }, 600 - at);
   }
-  // 開戰前：先播進場動畫，再數 3、2、1
+  // 開戰前：先播進場動畫，再看 5 秒自己的密令，最後數 3、2、1
   function countIn(pre) {
-    const v = $('#veil'), vs = $('#vs'), n = Math.ceil(pre / 1000);
-    if (pre > 3000) { v.hidden = true; if (vs.hidden) openVs(Math.max(0, 6600 - pre)); lastPre = 9; return; }
-    vs.hidden = true; v.hidden = pre <= 0;
+    const v = $('#veil'), vs = $('#vs'), se = $('#secret'), n = Math.ceil(pre / 1000), qs = G.me.quest, look = pre > 3000 && pre <= 8000 && !!qs;
+    if (pre > 8000) { v.hidden = true; if (vs.hidden) openVs(Math.max(0, 11600 - pre)); lastPre = 9; return; }
+    vs.hidden = true;
+    if (look) {
+      if (se.hidden) { $('.stxt').innerHTML = QUEST[qs.k][0]; se.hidden = false; if (pre > 4000) sfx('secret'); }
+      $('.sbar i').style.transform = `scaleX(${((pre - 3000) / 5000).toFixed(4)})`; v.hidden = true; lastPre = 9; return;
+    }
+    setHide(se, true); v.hidden = pre <= 0;
     if (pre > 0) { if (n !== lastPre) { lastPre = n; setText(v.firstChild, '' + n); sfx('dong'); if (!calm.matches) v.firstChild.animate([{ transform: 'rotate(-2deg) scale(2.1)', opacity: 0 }, { transform: 'rotate(-2deg) scale(.92)', opacity: 1, offset: .3 }, { transform: 'rotate(-2deg) scale(1)' }], 380); } return; }
     if (lastPre && lastPre < 9) { sfx('open'); const e = el('div', 'gofx', $('#game'), '開戰！'); setTimeout(() => e.remove(), 1000); shake(); }
     lastPre = 0;
+  }
+  // 地圖上方的密令，完成後就收起來
+  function drawQuest(now) {
+    const q = G.me.quest, b = $('#qbar'), on = !!q && !q.ok && !G.over; setHide(b, !on);
+    if (!on) return;
+    const n = q.k === 6 ? leadAt ? Math.min(q.max, Math.floor((now - leadAt) / 1000)) : 0 : q.n;
+    setText(b.children[1], QUEST[q.k][1]); setText(b.lastChild, n + '/' + q.max + (q.k === 6 ? NB + '秒' : ''));
+    setAttr(b, 'aria-label', '你的秘密密令：' + QUEST[q.k][0].replace(/<wbr>/g, '') + `，進度 ${n}/${q.max}`);
+    if (b.dataset.n !== q.k + '-' + q.n) { if (b.dataset.n && q.n > 0 && !calm.matches) b.lastChild.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5)' }, { transform: 'scale(1)' }], 380); b.dataset.n = q.k + '-' + q.n; }
+  }
+  // 天神審判：全螢幕的字和特效，不擋操作
+  function fate(good) {
+    const o = el('div', 'fate ' + (good ? 'bless' : 'wrath'), $('#game')), w = innerWidth, h = innerHeight; o.setAttribute('role', 'status');
+    const c = el('div', 'fcard', o); el('strong', '', c, good ? '召喚天神' : '觸怒天神');
+    el('p', '', c, good ? `平均答對率達到 60%，每人 +100${NB}分` : '平均答對率低於 60%'); el('p', '', c, good ? '一半的土地出現黃金寶箱！' : '所有人的土地和金幣歸零！');
+    setTimeout(() => o.remove(), 3000);
+    if (calm.matches) return;
+    if (good) {
+      for (let i = 0; i < 46; i++) {
+        const s = el('i', 'fstar', o), z = 16 + Math.random() * 30, x = Math.random() * w; s.innerHTML = sym(STAR); s.style.width = s.style.height = z + 'px';
+        s.animate([{ transform: `translate(${x}px,${-60}px) rotate(0)`, opacity: 1 }, { opacity: 1, offset: .8 }, { transform: `translate(${x + (Math.random() - .5) * 160}px,${h * (.75 + Math.random() * .4)}px) rotate(${Math.random() * 720 - 360}deg)`, opacity: 0 }], { duration: 1500 + Math.random() * 900, delay: Math.random() * 1100 - 500, easing: 'cubic-bezier(.3,.1,.6,1)', fill: 'both' });
+      }
+      return;
+    }
+    const zap = (x, at) => { // 一道從天頂劈到底的閃電，旁邊帶兩條分岔
+      const pt = [[x, -20]]; for (let y = 0; y < h;) { y += h * (.09 + Math.random() * .07); pt.push([pt.at(-1)[0] + (Math.random() - .5) * Math.min(w, h) * .26, y]); }
+      const d = 'M' + pt.map((p) => p.map(Math.round).join(' ')).join('L'), br = [2, 4].map((k) => { const [a, b] = pt[Math.min(k, pt.length - 1)], s = Math.random() < .5 ? -1 : 1, r = Math.min(w, h) * .13; return `M${a | 0} ${b | 0}l${s * r | 0} ${r * .7 | 0} ${-s * r * .2 | 0} ${r * .3 | 0} ${s * r * .7 | 0} ${r * .8 | 0}`; }).join('');
+      const e = el('div', 'fzap', o); e.innerHTML = `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${[['#111', 30], ['#FFE100', 17], ['#fff', 7]].map(([k, n]) => `<path d="${d}" stroke="${k}" stroke-width="${n}"/><path d="${br}" stroke="${k}" stroke-width="${n * .55}"/>`).join('')}</svg>`;
+      e.animate([{ opacity: 0 }, { opacity: 1, offset: .04 }, { opacity: .2, offset: .2 }, { opacity: 1, offset: .32 }, { opacity: 1, offset: .55 }, { opacity: 0 }], { duration: 620, delay: at, fill: 'both' });
+      setTimeout(() => { if (screen === 'game') shake(); }, at + 40);
+    };
+    zap(w * .24, 0); zap(w * .78, 340); zap(w * .5, 920); zap(w * .08, 1000); zap(w * .93, 1080);
   }
   // 選了對手的格子並停留一下，才通知對方邊境被鎖定。
   function lockOn() {
@@ -527,6 +585,9 @@ document.addEventListener('DOMContentLoaded', () => {
     endT = now + m.left; wait = now + m.wait; stunT = now + m.me.stun;
     safeT = m.players.map((p) => now + p.safe); wallT = m.players.map((p) => now + p.wall); wardT = m.players.map((p) => now + p.ward);
     sys = { next: now + m.sys.next, bounty: now + m.sys.bleft, shock: now + m.sys.sleft };
+    leadAt = m.me.quest && m.me.quest.at !== undefined ? now - m.me.quest.at : 0;
+    if (gas && gas.st > 1 && gas.q) remember(1, gas.q.h); else if (m.me.q) remember(m.me.lv, m.me.q.h);
+    if (rp && rp.st > 1 && rp.q && !rp.pre) remember(0, rp.q.h);
     if (m.me.q) { qEnd = now + m.me.q.left; holdEnd = now + (m.me.q.hold || 0); }
     show('game');
     if (!board || board.R !== m.r || board.map !== m.map || board.n !== m.players.length || !prev) { buildBoard(m); openGame(m); } else if (board.bases !== basesOf(m)) buildBoard(m);
@@ -589,6 +650,11 @@ document.addEventListener('DOMContentLoaded', () => {
       case 'cross': t = [p, '引爆了十字爆破！'];
         [v.i, ...board.tiles[v.i].near].forEach((j, n) => setTimeout(() => { if (board && screen === 'game') board.hit(j, '#FF7A1A', !n); }, n ? 90 : 0));
         pop('BOOM!', '#FF7A1A', v.i); shake(); break;
+      case 'quest': sfx('quest'); board.hit(G.players[p].base, '#FFE100', true);
+        note(p, '', '已完成秘密密令', me ? `你得到 70${NB}金幣和${JAM[v.item] ? JAM[v.item][0] : it}` : `得到 70${NB}金幣和 1${NB}個道具`, STAR, true).classList.add('star');
+        if (me) { pop('密令完成！', '#FFE100', v.i); bump($('.coin')); } say([p, '已完成秘密密令！'], true, true); return;
+      case 'wrath': fate(false); sfx('wrath'); say('觸怒天神！平均答對率低於 60%，所有人的土地和金幣歸零', true, true); return;
+      case 'bless': fate(true); sfx('bless'); sysEvent('gold'); say(`召喚天神！每人 +100${NB}分，一半的土地出現黃金寶箱`, true, true); return;
       case 'supply': t = p < 0 ? ['雷擊切斷了', v.o, '的補給線！'] : [p, '切斷了', v.o, '的補給線！']; hot = hitMe; if (mine) pop('補給切斷！', '#FF5A4D', v.i); break;
       case 'aim': if (!hitMe) return; t = ['警告：', p, '鎖定了你的邊境！']; hot = true; board.hit(v.i, '#FF2E2E'); break;
       case 'box': t = me ? ['補給箱開出' + it + '！'] : [p, '打開了補給箱']; break;
@@ -874,12 +940,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (news.length && real - newsT > (news[0].hot ? 500 : 1100)) nextNews();
     drawEvent(now, left); drawJam(now); drawGas(now); drawReap(real);
     const ws = G.players.map((_, i) => G.over ? [0, 0] : [walled(i), warded(i)]), wk = ws.join(); // 主堡的保護和究級防護的倒數
-    if (board && wk !== wallK) { wallK = wk; ws.forEach(([x, w], i) => board.wall(G.players[i].base, w || x, w > 0)); board.ward(ws.map((x) => x[1] > 0)); paint(); }
+    if (board && wk !== wallK) { wallK = wk; ws.forEach(([x, w], i) => board.wall(G.players[i].base, w || x, w > 0, G.players[i].star)); board.ward(ws.map((x) => x[1] > 0)); paint(); }
     paintAsk();
     const ice = stunT > now, il = Math.ceil(Math.max(0, stunT - now) / 1000);
     if (ice !== stunOn) { stunOn = ice; paint(); paintGas(); }
     if (now - sceneT > 900) { sceneT = now; drawScene(now); }
-    if (!G.over) countIn(pre); else $('#vs').hidden = true;
+    if (!G.over) countIn(pre); else $('#vs').hidden = $('#secret').hidden = true;
+    drawQuest(now);
     // 開戰後就一路播到結束。對戰中每次更新都會重設 wait，所以不能只看它來決定要不要播。
     if (pre > 0) fighting = false; else if (!G.over) fighting = true;
     snd.music(tour ? 'lobby' : fighting && !G.over ? 'battle' : '', leftSec);
@@ -930,6 +997,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const dl = $('#mine'); dl.textContent = '';
     [['佔領領地', my.tiles, '格'], ['答對率', rate(my), '%'], ['答對題數', `${my.ok}/${my.all}`, ''], ['最高連擊', my.best, '次'], ['搶下格數', my.took, '格'], ['攻破主堡', my.broke, '次']]
       .forEach(([k, v, u]) => { const d = el('div', '', dl); el('dt', '', d, k); const x = el('dd', 'num', d, '' + v); el('small', '', x, u); });
+    // 每個人的秘密密令，現在才公布
+    const ql = $('#qlist'); ql.textContent = '';
+    m.rank.filter((r) => r.quest).forEach((r) => {
+      const p = P[r.p], li = el('li', (r.star ? 'ok' : '') + (r.p === m.you ? ' me' : ''), ql); li.style.setProperty('--c', SIDE[p.c][0]);
+      const b = el('b', '', li); b.innerHTML = sym(SIDE[p.c][1]); el('span', '', b, p.n); el('span', 'qt', li).innerHTML = QUEST[r.quest][0]; const e = el('em', '', li); if (r.star) e.innerHTML = sym(STAR); e.append(r.star ? '完成' : '未完成');
+    });
+    $('#quests').hidden = !ql.children.length;
     // 每一項只取最高的一位，沒有人做到的項目不顯示
     const bb = $('#best'); bb.textContent = '';
     [['答題王', 'ok', '題'], ['連擊王', 'best', '連擊'], ['搶地王', 'took', '格'], ['攻城王', 'broke', '次']].forEach(([t, k, u]) => {
@@ -994,7 +1068,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ready = true;
     for (const e of document.querySelectorAll('.ver')) setText(e, net.version);
     rooms = createRooms(net.version, paintRooms); rooms.look(screen === 'lobby');
-    if (sess) back(sess); else if (pending) net.enter(pending);
+    if (sess) back(sess); else if (pending) net.enter({ ...pending, seen: seenQ() });
     pending = null;
   }).catch((e) => { console.error(e); sess = null; veil(); on.err({ m: '載入失敗，請重新整理網頁' }); });
 });

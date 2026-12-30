@@ -88,7 +88,7 @@
   </header>
   <div class="news"><span class="tag"></span><span class="txt" aria-live="polite"></span><div class="evt" role="timer" aria-label="系統事件倒數"><i></i><span></span></div><button type="button" id="menu">選單</button></div>
   <section class="map" aria-label="對戰地圖">
-    <div class="field"><div class="side"><div class="roster"></div><div class="how"></div></div><div class="stage"><div class="board"></div></div></div>
+    <div class="field"><div class="side"><div class="roster"></div><div class="how"></div></div><div class="stage"><p id="qbar" hidden><b>密令</b><span></span><i class="num"></i></p><div class="board"></div></div></div>
     <div id="chips">
       <div id="askmine" class="chip" hidden><span><b role="status"></b><small></small></span><button type="button" id="mineok" aria-label="是，設置地雷">是</button></div>
       <div id="asktrade" class="chip" hidden><span><b role="status">領土<wbr>互換？</b><small>120&nbsp;金幣</small></span><button type="button" id="tradeok" aria-label="領土互換，選擇對手">是</button><div id="swap" role="group" aria-label="選擇要互換領土的對手" hidden><p>和誰互換？</p><div id="swapl"></div></div></div>
@@ -113,6 +113,7 @@
     <ul class="xwho"></ul>
   </div></div>
   <div id="vs" hidden aria-hidden="true"></div>
+  <div id="secret" role="status" hidden><div class="scard"><header><b>秘密個人密令</b><i>極機密</i></header><p class="stxt"></p><p class="sgift">對戰中完成，得到 70&nbsp;金幣<wbr>和 1&nbsp;個隨機道具</p><p class="stip">只有你看得到，結算時才公布</p><div class="sbar"><i></i></div></div></div>
   <div class="veil" id="veil" role="status" hidden><strong></strong></div>
 </main>
 
@@ -125,6 +126,7 @@
   </section>
   <div class="smain">
     <section><h2>最終排名</h2><ol id="rank"></ol></section>
+    <section id="quests"><h2>秘密密令</h2><ul id="qlist"></ul></section>
     <section id="bests"><h2>本局之最</h2><div id="best"></div></section>
     <section><h2 id="wh"></h2><div id="words"></div></section>
     <div class="row sfoot"><button type="button" class="btn red big" id="again">同房再戰</button><button type="button" class="btn big" id="home">回大廳</button></div>
@@ -159,7 +161,10 @@
         <tr><th class="nw">雙島斷橋</th><td>兩座島只靠 2&nbsp;格橋相連，橋被搶走，補給線就容易斷。</td></tr>
         <tr><th class="nw">環形空島</th><td>正中央挖空不能走，只能繞圈搶邊境，小心被兩邊包夾。</td></tr>
         <tr><th class="nw">金幣王國</th><td>多 4&nbsp;格土地。過程中，土地會隨機冒出 10、20&nbsp;或 30&nbsp;金幣，打下那一格就能拿走；落在自己的土地上時，花 1&nbsp;AP 強化就能撿起來。黃金空投的次數會變少。</td></tr>
-        <tr><th class="nw">橫斷山脈</th><td>2、3&nbsp;人時多 3&nbsp;格土地、有 3&nbsp;座山；4&nbsp;人以上多 4&nbsp;格土地、有 4&nbsp;座山。山地比較難打，打下時總分另外加 20&nbsp;分。</td></tr></tbody></table>
+        <tr><th class="nw">橫斷山脈</th><td>2、3&nbsp;人時多 3&nbsp;格土地、有 3&nbsp;座山；4&nbsp;人以上多 4&nbsp;格土地、有 4&nbsp;座山。山地比較難打，打下時總分另外加 20&nbsp;分，沒有上限。</td></tr></tbody></table>
+      <h3>秘密個人密令</h3>
+      <p>倒數 3&nbsp;秒前，每個人有 5&nbsp;秒可以看自己的密令。密令每局隨機，每個人盡量不同，只有自己看得到，結算時才公布。</p>
+      <p>完成以前，密令和進度會一直顯示在地圖上方。對戰中完成，就得到 70&nbsp;金幣和 1&nbsp;個隨機道具，並通知全場，主堡上也會多一顆星星。</p>
       <h3>答題</h3>
       <table><thead><tr><th>難度</th><th>限時</th><th>得分</th><th>AP</th><th>金幣</th><th>答錯凍結</th></tr></thead><tbody>
         <tr><th>基礎題</th><td>10&nbsp;秒</td><td>100</td><td>1</td><td>10</td><td>2&nbsp;秒</td></tr>
@@ -172,7 +177,7 @@
         <tr><th>擴張中立區</th><td>1&nbsp;AP</td><td>得 20&nbsp;分</td></tr>
         <tr><th>強化領地</th><td>1&nbsp;AP</td><td>對手要多花 1&nbsp;AP，最多 2&nbsp;級。格子上有寶箱時，會一起打開</td></tr>
         <tr><th>攻擊對手領地</th><td>2&nbsp;AP&nbsp;起</td><td>得 50&nbsp;分</td></tr>
-        <tr><th>打下山地</th><td>中立 2&nbsp;AP，<br>有人 3&nbsp;AP&nbsp;起</td><td>總分另外加 20&nbsp;分，一局最多加 100&nbsp;分。用領土互換得到的山地也算，強化自己的山地不算</td></tr>
+        <tr><th>打下山地</th><td>中立 2&nbsp;AP，<br>有人 3&nbsp;AP&nbsp;起</td><td>總分另外加 20&nbsp;分，一局沒有上限。用領土互換得到的山地也算，強化自己的山地不算</td></tr>
         <tr><th>攻打主堡</th><td>3&nbsp;AP</td><td>攻打 3&nbsp;次打破，得 300&nbsp;分</td></tr></tbody></table>
       <p>只能從連著自己主堡的領地出兵。主堡被打破會立刻修復到 3&nbsp;點耐久，位置、AP、金幣和分數都不變，沒有人會被淘汰。接下來 10&nbsp;秒是保護時間，誰都不能攻打這座主堡。</p>
       <h3>補給線</h3>
@@ -186,6 +191,11 @@
         <tr><th class="nw">黃金空投</th><td>出現 2&nbsp;到 3&nbsp;個黃金寶箱，先佔領的人得 60&nbsp;金幣和一個道具。落在你的領地上時，花 1&nbsp;AP 強化那一格就能打開。沒人拿走的寶箱，下次空投時會換位置。</td></tr>
         <tr><th class="nw">搶奪鐮刀</th><td>剩下 1&nbsp;分鐘時發生，每局一次。對戰暫停，倒數 3&nbsp;秒後，所有人搶答同一題基礎題。10&nbsp;秒到了一起揭曉，答對而且最快的人，從每位對手收割一格領地。對手只剩主堡時，改搶 20&nbsp;金幣；金幣不夠，就搶走全部 AP。究級防護和強化都擋不住。搶到鐮刀的人還會得到 20&nbsp;金幣和 1&nbsp;次究級防護。沒有人答對，鐮刀就失效。</td></tr>
         <tr><th class="nw">補給震盪</th><td>剩下 90&nbsp;秒內才會發生。拉得太長的補給線會被標記，3&nbsp;秒後雷擊：有究級防護就擋下，有強化就少 1&nbsp;級，都沒有就變回中立。</td></tr></tbody></table>
+      <h3>天神審判</h3>
+      <p>每局一次，檢查全場的平均答對率。6&nbsp;分鐘的局在開戰 2.5&nbsp;分鐘後，4&nbsp;分&nbsp;30&nbsp;秒的局在開戰 1.5&nbsp;分鐘後。先算出每個人的答對率再平均，還沒答過題的人不列入。</p>
+      <table><thead><tr><th class="nw">平均</th><th>結果</th></tr></thead><tbody>
+        <tr><th class="nw">低於 60%</th><td>觸怒天神：主堡以外的領地全部變回中立，所有人的金幣歸零。總分、AP 和道具不變。</td></tr>
+        <tr><th class="nw">60% 以上</th><td>召喚天神：一半的土地出現黃金寶箱，內容和停留時間跟黃金空投相同。每個人的總分加 100&nbsp;分。</td></tr></tbody></table>
       <h3 class="hico"><i id="dblico"></i>雙倍懸賞</h3>
       <p>每位玩家在一局裡都會遇到一次，時間各不相同，所以只有本人看得到。開始後，題目上方會標示「雙倍懸賞事件進行中」。</p>
       <p>接下來連續 2&nbsp;題，每答對一題，就得到雙倍的 AP 和金幣。答錯或超時立刻失效。農藥和鐮刀的題目不算在內，得分也不加倍。</p>
@@ -217,7 +227,8 @@
       <p>房主離開時，由下一位玩家接手，比賽繼續。</p>
       <h3>題目由對手出</h3>
       <p>你的題目由另一位玩家的瀏覽器抽出，作答後才公開答案。每個人的瀏覽器都會核對答案和得分，對不上就會提醒。</p>
-      <p>出過的題目會排到最後面。同一間房間裡，整個題庫輪完以前，不會有人再遇到出過的題目；下一局也接著往後出。</p>
+      <p>你的瀏覽器會記住你做過的題目，先出你沒做過的；全部做完後，才從最久以前做過的開始出。換房間、換對手都接著算，換裝置或清除瀏覽資料後會重新計算。</p>
+      <p>同一局裡，大家會盡量拿到不同的題目。搶奪鐮刀優先選全房間都沒做過的題目。加入房間時，做過的題號會傳給同房玩家的裝置，用來選題。</p>
       <p>出題的人斷線時，換另一人出題，不扣分，也會重新計時。對手全部斷線超過 10&nbsp;秒時，暫時由自己的瀏覽器出題。</p>
       <h3>連不上時</h3>
       <p>學校或公司的網路可能擋住直接互連。請改用手機的行動網路，或換一個 Wi-Fi 再試。</p>

@@ -30,7 +30,8 @@ const TILE = `<svg viewBox="0 0 100 115.47" aria-hidden="true"><polygon class="h
   + `<g class="am"><polygon points="${inner(.9)}" stroke="#111" stroke-width="13"/><polygon points="${inner(.9)}" stroke="#fff" stroke-width="6"/><g class="cx"><path d="M50 22V40M50 76V94M14 58H32M68 58H86" stroke="#111" stroke-width="12"/><path d="M50 24V38M50 78V92M16 58H30M70 58H84" stroke="#fff" stroke-width="5"/></g></g>`
   + `<path class="sy" transform="translate(28 35.7) scale(1.84)"/><polygon class="fl" points="${inner(1)}"/></svg>`;
 const BOX = '<path d="M25 36H75V86H25Z" fill="#FFE100" stroke="#111" stroke-width="6"/><path d="M25 47H75" stroke="#111" stroke-width="4"/><path d="M41 58Q41 52 50 52T59 58Q59 63 50 66V69M50 75V80" fill="none" stroke="#111" stroke-width="6"/>';
-const fort = (d, me, hp) => '<path d="M50 52V4" stroke="#111" stroke-width="7"/><path class="flag" d="M50 3H92L82 19 92 35H50Z" fill="#fff" stroke="#111" stroke-width="5" stroke-linejoin="round"/>'
+const DONE = '<path transform="translate(1 -13) scale(2.1)" d="M12 1 15 8.6 23 9 16.8 14.2 19 22.3 12 17.8 5 22.3 7.2 14.2 1 9 9 8.6Z" fill="#FFE100" stroke="#111" stroke-width="2.6" stroke-linejoin="round"/>'; // 完成密令的星星，在主堡旗子旁邊
+const fort = (d, me, hp, star) => (star ? DONE : '') + '<path d="M50 52V4" stroke="#111" stroke-width="7"/><path class="flag" d="M50 3H92L82 19 92 35H50Z" fill="#fff" stroke="#111" stroke-width="5" stroke-linejoin="round"/>'
   + `<path transform="translate(54.5 8) scale(.92)" d="${d}" fill="#111"/>`
   + '<path d="M20 86V44H32V53H43V44H57V53H68V44H80V86Z" fill="#111" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/>'
   + (me ? '<text x="50" y="78" text-anchor="middle" font-size="22" font-weight="900" fill="#FFE100">你</text>' : '<path d="M42 86V73Q42 65 50 65T58 73V86Z" fill="#fff"/>') + pips(hp, 3, 17, 93);
@@ -152,12 +153,12 @@ export function createMap(box, g, side, pick) {
       }
       tiles.forEach((t, i) => {
         if (!t.g) return;
-        const [o, up, , crate, linked, coin] = T[i], hp = t.base >= 0 ? G.players[t.base].hp : 0, k = [o, up, crate, linked, hp, coin || 0].join();
+        const [o, up, , crate, linked, coin] = T[i], hp = t.base >= 0 ? G.players[t.base].hp : 0, k = [o, up, crate, linked, hp, coin || 0, t.base >= 0 && G.players[t.base].star].join();
         if (t.k === k) return;
         t.k = k;
         t.g.setAttribute('transform', `translate(${t.x.toFixed(1)} ${(t.y - lift(i)).toFixed(1)})`);
         t.g.innerHTML = (t.plank || '') + (t.peak ? peakArt(o >= 0, crate) : '')
-          + (t.base >= 0 ? fort(side[G.players[t.base].c][1], t.base === G.you, hp) : '')
+          + (t.base >= 0 ? fort(side[G.players[t.base].c][1], t.base === G.you, hp, G.players[t.base].star) : '')
           + (crate ? crate > 1 ? GOLD : BOX : '') + (coin ? coinArt(coin, up) : '')
           + (o >= 0 && !linked ? `<g transform="translate(${crate || coin || t.peak ? '66 14' : '32 40'}) scale(1.5)"><circle cx="12" cy="12" r="15" fill="#fff" stroke="#111" stroke-width="3"/><path d="${LINK}" transform="translate(3 3) scale(.75)" fill="none" stroke="#111" stroke-width="3.6"/></g>` : '')
           + (up ? pips(up + 1, 3, 14, 82) : '');
@@ -180,15 +181,16 @@ export function createMap(box, g, side, pick) {
       wardP.forEach((e) => e.setAttribute('d', d));
     },
     // 主堡剛被打破的保護罩，或究級防護的倒數（ward）；秒數是 0 時移除
-    wall(i, s, ward) {
+    wall(i, s, ward, star) {
       let e = guards[i];
       if (!s) { if (e) { e.remove(); delete guards[i]; } return; }
       if (!e) {
         e = guards[i] = mk('g', { transform: `translate(${tiles[i].x} ${tiles[i].y - lift(i)})` }, wallG);
-        e.innerHTML = `<polygon class="wallr" points="${inner(.95)}" stroke="#111" stroke-width="15"/><polygon class="wallr" points="${inner(.95)}" stroke="#8FE9FF" stroke-width="8"/><g transform="translate(50 108)"><rect x="-40" y="-15" width="80" height="31" fill="#8FE9FF" stroke="#111" stroke-width="5"/><text y="8.5" text-anchor="middle" fill="#111"></text></g>`;
+        e.innerHTML = `<polygon class="wallr" points="${inner(.95)}" stroke="#111" stroke-width="15"/><polygon class="wallr" points="${inner(.95)}" stroke="#8FE9FF" stroke-width="8"/><g transform="translate(50 108)"><rect x="-40" y="-15" width="80" height="31" fill="#8FE9FF" stroke="#111" stroke-width="5"/><text y="8.5" text-anchor="middle" fill="#111"></text></g><g class="gs"></g>`;
       }
       const t = e.querySelector('text'), small = tiles[i].e.offsetWidth < 66, v = small ? '' + s : (ward ? '防護 ' : '保護 ') + s; // 格子很小時只留大的秒數
       e.classList.toggle('ward', !!ward);
+      const gs = e.lastChild; if (!ward && star && !gs.firstChild) gs.innerHTML = DONE; // 保護罩會蓋到星星，再畫一次
       e.classList.toggle('small', small);
       if (t.textContent !== v) t.textContent = v;
     },

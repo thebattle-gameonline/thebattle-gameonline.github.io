@@ -74,6 +74,21 @@ const KIT = {
     [[-.9, .9], [.9, -.9]].forEach((p, i) => { k.hiss({ t: i * .07, d: .42, a: .2, v: .8, type: 'bandpass', f: i ? [4200, 700] : [700, 4200], q: 1.5, pan: p }); k.tone({ w: 'triangle', t: i * .07, f: i ? [880, 330] : [330, 880], a: .12, d: .4, v: .4, pan: p }); });
     stamp(k, .44); [784, 1174.7].forEach((f, i) => k.bell(f, .5 + i * .08, .5, .4));
   } },
+  secret: { l: 'big', gap: 2, v: .9, mono: 1, go(k) { // 看秘密密令：抽出紙張，蓋章，再留下神祕的低鳴
+    k.hiss({ d: .3, a: .14, v: .7, type: 'bandpass', f: [1400, 6200], q: 1.3, pan: [-.6, .3] }); stamp(k, .42);
+    [196, 233.08, 293.66].forEach((f, i) => k.tone({ w: 'triangle', t: .55 + i * .16, f: [f], a: .03, d: 1.1 - i * .16, v: .42, trem: [6, .4] }));
+  } },
+  quest: { l: 'big', gap: .6, v: .9, go(k) { // 有人完成密令：蓋章後，往上跑的一串亮音
+    stamp(k); [783.99, 987.77, 1174.66, 1567.98].forEach((f, i) => k.bell(f, .1 + i * .075, i === 3 ? .8 : .22, .55)); k.brass(392, .32, .55, .5); k.brass(587.33, .32, .55, .36);
+  } },
+  wrath: { l: 'big', gap: 2, v: 1.1, mono: 1, kill: 'horn', go(k) { // 觸怒天神：三道雷劈下，加上長長的悶雷
+    [[0, 1], [.34, .7], [.92, 1.1]].forEach(([t, g]) => { k.hiss({ t, d: .1, v: g, type: 'highpass', f: [1600] }); k.hiss({ t: t + .05, d: .5, v: .8 * g, type: 'lowpass', f: [2600, 170], grit: 1 }); k.tone({ w: 'triangle', t, f: [170, 30], d: .6, v: 1.1 * g }); k.tone({ w: 'sawtooth', t, f: [4200, 150], d: .09, v: .4 * g }); });
+    k.brass(77.78, .1, 2, .8, 1); k.brass(110, .1, 2, .5, 1); k.hiss({ t: 1.1, d: 1.7, v: .75, type: 'lowpass', f: [900, 90], grit: 1 });
+  } },
+  bless: { l: 'big', gap: 2, v: .95, mono: 1, kill: 'horn', go(k) { // 召喚天神：溫暖的和弦往上展開，星星叮叮落下
+    [261.63, 329.63, 392, 523.25].forEach((f, i) => { k.tone({ w: 'triangle', t: i * .12, f: [f], a: .16, d: 2.3 - i * .1, hold: 1.1, v: .42 }); k.tone({ t: i * .12, f: [f * 2.003], a: .2, d: 2.1, v: .16, trem: [5, .4] }); });
+    [1046.5, 1318.5, 1568, 2093, 1760, 2637, 2093, 3136].forEach((f, i) => k.bell(f, .3 + i * .15, .5, .26)); k.brass(523.25, .5, 1.3, .45); k.brass(783.99, .5, 1.3, .32);
+  } },
   ready: { l: 'mid', gap: 1, v: .7, go(k) { // 可以埋地雷或互換領土：兩聲短短的上揚
     [659.3, 987.8].forEach((f, i) => k.tone({ w: 'triangle', t: i * .09, f: [f], d: .12, hold: .05, v: .55 }));
   } },
